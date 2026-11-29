@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 const VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
- * App updates (api-server lib/appVersion). Old apps are never refused.
+ * App updates (api-server lib/appVersion). Apps before 1.0.23 are refused only with «منع النسخ القديمة جداً».
  *  • «أحدث نسخة»: apps older than it suggest updating once («بعدين» closes it).
  *  • «تحديث إجباري»: emergency only — apps below it show an update page and cannot order.
  */
@@ -19,6 +19,13 @@ export default function AppVersionCard() {
   const { data } = useQuery({ queryKey: ["admin", "app-version"], queryFn: api.getAppVersion });
   const [latest, setLatest] = useState<string | null>(null);
   const [min, setMin] = useState<string | null>(null);
+  const { data: stats } = useQuery({ queryKey: ["admin", "app-version-stats"], queryFn: api.getAppVersionStats, refetchInterval: 5 * 60_000 });
+  const [remindText, setRemindText] = useState<string | null>(null);
+  const remind = useMutation({
+    mutationFn: api.remindOldApps,
+    onSuccess: (r) => { setRemindText(null); toast({ title: r.users ? `انبعت لـ ${r.users} زبون (وصل لـ ${r.sentCount} جهاز)` : "ما في حدا على نسخة قديمة" }); },
+    onError: () => toast({ title: "ما انبعت", variant: "destructive" }),
+  });
   const save = useMutation({
     mutationFn: api.saveAppVersion,
     onSuccess: (v) => { qc.setQueryData(["admin", "app-version"], v); setLatest(null); setMin(null); toast({ title: "انحفظ" }); },
@@ -28,7 +35,8 @@ export default function AppVersionCard() {
   const l = latest ?? data.latest ?? "", m = min ?? data.version;
   const valid = (!l || VERSION.test(l)) && VERSION.test(m);
   const dirty = l !== (data.latest ?? "") || m !== data.version;
-  const body = (over: Partial<typeof data> = {}) => ({ enabled: data.enabled, version: m, ...(l ? { latest: l } : {}), ...over });
+  const body = (over: Partial<typeof data> = {}) => ({ enabled: data.enabled, version: m, ...(l ? { latest: l } : {}), blockLegacy: data.blockLegacy === true, ...over });
+  const newer = stats ? stats.total - stats.old : 0;
   return (
     <Card className="shadow-sm">
       <CardContent className="py-3 flex flex-wrap items-center gap-3 text-sm">
@@ -43,7 +51,39 @@ export default function AppVersionCard() {
           {dirty && <Button size="sm" disabled={!valid || save.isPending} onClick={() => save.mutate(body())}>حفظ</Button>}
         </div>
         <div className="basis-full text-xs text-muted-foreground">
-          النسخ القديمة (قبل 1.0.23) ما بتنمنع أبداً وبتضل تشتغل متل قبل. التحديث الإجباري بيأثّر بس على نسخ 1.0.23 وما بعد.
+          التحديث الإجباري بيأثّر بس على نسخ 1.0.23 وما بعد. النسخ الأقدم إلها المفتاح تحت.
+        </div>
+        <div className="basis-full flex flex-wrap items-center gap-3 border-t pt-3">
+          <span className="text-muted-foreground">الزبائن آخر 30 يوم:</span>
+          {stats ? (
+            <span>
+              <b className={stats.old ? "text-amber-700" : ""}>{stats.old}</b> على نسخة قديمة جداً (قبل 1.0.23) · <b>{newer}</b> على نسخة جديدة
+            </span>
+          ) : <span className="text-muted-foreground">…</span>}
+          <Button size="sm" variant="outline" disabled={!stats?.old || remindText !== null}
+            onClick={() => setRemindText(`نسختك من زبوني قديمة، ورح توقف عن استقبال الطلبات يوم ${new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("ar-SY", { weekday: "long", day: "numeric", month: "long" })}. حدّث التطبيق من المتجر لتضل تطلب وتتابع طلبك خطوة بخطوة 🙏`)}>
+            ذكّر أصحاب النسخ القديمة
+          </Button>
+          <div className="flex items-center gap-2 mr-auto">
+            <Switch checked={data.blockLegacy === true} disabled={save.isPending}
+              onCheckedChange={(blockLegacy) => save.mutate(body({ blockLegacy }))} />
+            <span className={data.blockLegacy ? "font-bold text-red-700" : "text-muted-foreground"}>منع النسخ القديمة جداً من الطلب</span>
+          </div>
+          {remindText !== null && (
+            <div className="basis-full flex flex-wrap items-start gap-2">
+              <textarea value={remindText} onChange={(e) => setRemindText(e.target.value)} rows={2}
+                className="flex-1 min-w-[260px] border rounded-md px-2 py-1 bg-background text-sm" />
+              <Button size="sm" disabled={!remindText.trim() || remind.isPending}
+                onClick={() => remind.mutate({ title: "📲 حدّث زبوني", body: remindText.trim() })}>
+                {remind.isPending ? "عم يبعت…" : `ابعت لـ ${stats?.old ?? 0} زبون`}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setRemindText(null)}>إلغاء</Button>
+            </div>
+          )}
+          <div className="basis-full text-xs text-muted-foreground">
+            العدّ بلّش من هلق: كل زبون بينحسب أول ما يفتح التطبيق. لما يكون المنع شغّال، يلي عندو نسخة قبل 1.0.23 بيتفرّج عادي،
+            بس لما يبعت طلب بيطلعلو «نسخة التطبيق عندك قديمة. حدّث زبوني من المتجر لتقدر تطلب 🙏». المناديب ما بيتأثروا.
+          </div>
         </div>
       </CardContent>
     </Card>

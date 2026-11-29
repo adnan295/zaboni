@@ -1,4 +1,6 @@
-import { getMinApp, saveMinApp, validVersion } from "../lib/appVersion";
+import { getMinApp, OLD_APP, saveMinApp, validVersion } from "../lib/appVersion";
+import { sendPushToUsers, totalsFailedCount, totalsSentCount } from "../lib/push";
+import { notificationLogsTable } from "@workspace/db";
 // Admin side of «عم يتحضّر» (lib/orderPrep.ts):
 //   POST /admin/orders/:id/ordered-from-restaurant   «طلبناه من المطعم»
 //   GET  /admin/orders/:id/courier-options          nearest couriers to the restaurant
@@ -24,13 +26,57 @@ router.get("/admin/app-version", requireAdmin, async (_req, res) => {
 });
 
 router.put("/admin/app-version", requireAdmin, async (req, res) => {
-  const body = z.object({ enabled: z.boolean(), version: z.string(), latest: z.string().optional() }).safeParse(req.body);
+  const body = z.object({ enabled: z.boolean(), version: z.string(), latest: z.string().optional(), blockLegacy: z.boolean().optional() }).safeParse(req.body);
   if (!body.success || !validVersion(body.data.version) || (body.data.latest && !validVersion(body.data.latest))) {
     res.status(400).json({ error: "bad_request" });
     return;
   }
-  await saveMinApp(body.data);
-  res.json(body.data);
+  // A dashboard without the old-app switch keeps whatever was saved.
+  const blockLegacy = body.data.blockLegacy ?? (await getMinApp()).blockLegacy === true;
+  const next = { ...body.data, ...(blockLegacy ? { blockLegacy: true } : { blockLegacy: undefined }) };
+  await saveMinApp(next);
+  res.json(next);
+});
+
+// Customers by the app they last opened Zaboni with (last 30 days). Counting
+// started with this feature, so customers who have not opened it since are missing.
+router.get("/admin/app-version/stats", requireAdmin, async (_req, res) => {
+  const { rows } = await pool.query(
+    `SELECT app_version AS v, COUNT(*)::int AS n FROM users
+      WHERE role = 'customer' AND app_seen_at > NOW() - INTERVAL '30 days' AND app_version IS NOT NULL
+      GROUP BY app_version ORDER BY n DESC`,
+  );
+  const versions = rows.map((r) => ({ version: String(r.v), count: Number(r.n) }));
+  res.json({
+    old: versions.find((v) => v.version === OLD_APP)?.count ?? 0,
+    total: versions.reduce((a, v) => a + v.count, 0),
+    versions,
+  });
+});
+
+// Push only to customers still on an app from before 1.0.23.
+router.post("/admin/app-version/remind-old", requireAdmin, async (req, res) => {
+  const body = z.object({ title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(1000) }).safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "bad_request" });
+    return;
+  }
+  const { rows } = await pool.query(
+    `SELECT id FROM users WHERE role = 'customer' AND app_version = $1 AND app_seen_at > NOW() - INTERVAL '60 days'`,
+    [OLD_APP],
+  );
+  const ids = rows.map((r) => String(r.id));
+  if (ids.length === 0) {
+    res.json({ users: 0, sentCount: 0, failedCount: 0 });
+    return;
+  }
+  const totals = await sendPushToUsers(ids, body.data.title, body.data.body, { type: "app_update" });
+  const sentCount = totalsSentCount(totals), failedCount = totalsFailedCount(totals);
+  await db.insert(notificationLogsTable).values({
+    id: `notif_${Date.now()}${Math.random().toString(36).slice(2, 7)}`,
+    title: body.data.title, body: body.data.body, target: "targeted", sentCount, failedCount,
+  });
+  res.json({ users: ids.length, sentCount, failedCount });
 });
 
 // On/off and the admin's hours for «عم يتحضّر» after a minute.

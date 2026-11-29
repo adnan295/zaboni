@@ -510,7 +510,7 @@ async function orderFloodCheck(userId: string): Promise<{ error: string; message
   return null;
 }
 
-router.post("/orders", requireCurrentApp(UPDATE_MESSAGE), async (req, res) => {
+router.post("/orders", requireCurrentApp(UPDATE_MESSAGE, { customer: true }), async (req, res) => {
  try {
   const body = createOrderSchema.safeParse(req.body);
   if (!body.success) {

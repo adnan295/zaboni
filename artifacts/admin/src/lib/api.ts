@@ -1121,6 +1121,9 @@ export const api = {
   getAppVersion: () => apiFetch<AppVersionSettings>("/admin/app-version"),
   saveAppVersion: (body: AppVersionSettings) =>
     apiFetch<AppVersionSettings>("/admin/app-version", { method: "PUT", body: JSON.stringify(body) }),
+  getAppVersionStats: () => apiFetch<AppVersionStats>("/admin/app-version/stats"),
+  remindOldApps: (body: { title: string; body: string }) =>
+    apiFetch<{ users: number; sentCount: number; failedCount: number }>("/admin/app-version/remind-old", { method: "POST", body: JSON.stringify(body) }),
   getMetaAds: () => apiFetch<MetaAdsSettings>("/admin/meta-ads"),
   saveMetaAds: (body: MetaAdsSave) =>
     apiFetch<MetaAdsSettings>("/admin/meta-ads", { method: "PUT", body: JSON.stringify(body) }),
@@ -1288,6 +1291,15 @@ export type AppVersionSettings = {
   version: string;
   /** The version in the stores: older apps are invited once to update. */
   latest?: string;
+  /** Customers on apps from before 1.0.23 cannot order (they see «حدّث زبوني»). */
+  blockLegacy?: boolean;
+};
+
+export type AppVersionStats = {
+  /** Customers seen in the last 30 days on an app from before 1.0.23. */
+  old: number;
+  total: number;
+  versions: { version: string; count: number }[];
 };
 
 export type AutoPrepSettings = {

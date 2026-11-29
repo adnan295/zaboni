@@ -43,3 +43,34 @@ test("the guard answers 426 with the Arabic message the old apps already display
   assert.match(body.message, /حدّث زبوني/);
   assert.equal(passed, false);
 });
+
+test("«منع النسخ القديمة جداً»: only customers' orders from apps that send no version, and only when on", async () => {
+  const block = { ...on, enabled: false, blockLegacy: true };
+  assert.equal(m.isLegacyBlocked(undefined, block), true);
+  assert.equal(m.isLegacyBlocked("1.0.23 ios", block), false);
+  assert.equal(m.isLegacyBlocked("1.0.1 web", block), false, "the website is always current");
+  assert.equal(m.isLegacyBlocked(undefined, { ...block, blockLegacy: false }), false);
+  assert.equal(m.parseMinApp(JSON.stringify(block)).blockLegacy, true);
+  assert.equal(m.parseMinApp(JSON.stringify(on)).blockLegacy, undefined, "off unless saved on");
+
+  await m.saveMinApp(block);
+  const run = async (guard, headers) => {
+    let status = 0, body = null, passed = false;
+    const res = { status(s) { status = s; return this; }, json(b) { body = b; return this; } };
+    await guard({ headers }, res, () => { passed = true; });
+    return { status, body, passed };
+  };
+  const customer = m.requireCurrentApp(m.UPDATE_MESSAGE, { customer: true });
+  const old = await run(customer, {});
+  assert.equal(old.status, 426);
+  assert.equal(old.body.message, m.UPDATE_MESSAGE, "the old order screen alerts data.message");
+  assert.equal((await run(customer, { "x-zaboni-app": "1.0.24 android" })).passed, true);
+  assert.equal((await run(m.requireCurrentApp(m.COURIER_UPDATE_MESSAGE), {})).passed, true, "couriers are never blocked by it");
+  await m.saveMinApp(on);
+});
+
+test("each request is labelled with the app it came from", () => {
+  assert.equal(m.appLabel("1.0.24 ios"), "1.0.24");
+  assert.equal(m.appLabel(undefined), m.OLD_APP);
+  assert.equal(m.appLabel("1.0.24 web"), "web");
+});

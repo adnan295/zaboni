@@ -1,6 +1,8 @@
 // App versions. Apps from 1.0.23 on send their version with every request
 // (header X-Zaboni-App: "1.0.23 ios"); older apps send nothing and are served
-// exactly as before (see lib/orderPrep) — they are never refused.
+// exactly as before (see lib/orderPrep). They cannot show an update page; only
+// «منع النسخ القديمة جداً» (blockLegacy, off by default) refuses their orders,
+// with a message their order screen shows in an alert.
 //
 // From 1.0.23 on the admin can set, from the dashboard:
 //   • the latest version — the app suggests updating once, and can be dismissed;
@@ -19,6 +21,11 @@ export interface MinAppVersion {
   version: string;
   /** "x.y.z": the version in the stores, suggested once to older apps. */
   latest?: string;
+  /**
+   * Customers on apps from before 1.0.23 (no version header) cannot place orders;
+   * their app shows the server's message in an alert. Off by default.
+   */
+  blockLegacy?: boolean;
 }
 
 export const UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من المتجر لتقدر تطلب 🙏";
@@ -64,6 +71,16 @@ export function isOutdated(header: unknown, min: MinAppVersion): boolean {
   return compareVersions(version, min.version) < 0;
 }
 
+/**
+ * A customer app from before 1.0.23 (sends no version) while «منع النسخ القديمة
+ * جداً» is on. Its order screen shows the refusal's `message` in an alert.
+ */
+export function isLegacyBlocked(header: unknown, min: MinAppVersion): boolean {
+  if (!min.blockLegacy) return false;
+  if (platformFromHeader(header) === "web") return false;
+  return versionFromHeader(header) == null;
+}
+
 export function parseMinApp(raw: string | null | undefined): MinAppVersion {
   try {
     const v = JSON.parse(raw ?? "") as Partial<MinAppVersion>;
@@ -71,6 +88,7 @@ export function parseMinApp(raw: string | null | undefined): MinAppVersion {
       enabled: v.enabled === true,
       version: typeof v.version === "string" && validVersion(v.version) ? v.version : "1.0.0",
       latest: typeof v.latest === "string" && validVersion(v.latest) ? v.latest : undefined,
+      ...(v.blockLegacy === true ? { blockLegacy: true } : {}),
     };
   } catch {
     return { enabled: false, version: "1.0.0" };
@@ -95,11 +113,16 @@ export async function saveMinApp(v: MinAppVersion): Promise<void> {
   cache = { at: Date.now(), value: v };
 }
 
-/** Express guard for placing orders and accepting them. */
-export function requireCurrentApp(message: string) {
+/**
+ * Express guard for placing orders and accepting them. `customer`: also refuses
+ * apps from before 1.0.23 when the admin turned that on (never couriers).
+ */
+export function requireCurrentApp(message: string, opts: { customer?: boolean } = {}) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      if (isOutdated(req.headers[APP_VERSION_HEADER], await getMinApp())) {
+      const header = req.headers[APP_VERSION_HEADER];
+      const min = await getMinApp();
+      if (isOutdated(header, min) || (opts.customer && isLegacyBlocked(header, min))) {
         res.status(426).json({ error: "update_required", message });
         return;
       }
@@ -108,4 +131,36 @@ export function requireCurrentApp(message: string) {
     }
     next();
   };
+}
+
+// ── Which app each user runs ────────────────────────────────────────────────
+// users.app_version: "1.0.24", "old" (an app from before 1.0.23) or "web";
+// users.app_seen_at: the last request that said so. Written at most every few
+// hours per user, from requireAuth.
+
+export const OLD_APP = "old";
+
+export async function ensureAppSeenSchema(): Promise<void> {
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS app_version TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS app_seen_at TIMESTAMPTZ;
+  `);
+}
+
+/** What to store for a request: the version, "web", or "old" when the app sent nothing. */
+export function appLabel(header: unknown): string {
+  if (platformFromHeader(header) === "web") return "web";
+  return versionFromHeader(header) ?? OLD_APP;
+}
+
+const SEEN_EVERY_MS = 6 * 60 * 60_000;
+const seen = new Map<string, { label: string; at: number }>();
+
+export function recordAppSeen(userId: string, header: unknown, now = Date.now()): void {
+  const label = appLabel(header);
+  const last = seen.get(userId);
+  if (last && last.label === label && now - last.at < SEEN_EVERY_MS) return;
+  if (seen.size > 50_000) seen.clear();
+  seen.set(userId, { label, at: now });
+  pool.query(`UPDATE users SET app_version = $2, app_seen_at = NOW() WHERE id = $1`, [userId, label]).catch(() => {});
 }

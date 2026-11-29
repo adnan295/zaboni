@@ -2,6 +2,7 @@ import { type Request, type Response, type NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { APP_VERSION_HEADER, recordAppSeen } from "../lib/appVersion";
 
 function getJwtSecret(): string | null {
   return process.env["JWT_SECRET"] ?? null;
@@ -69,6 +70,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   }
 
   req.auth = payload;
+  // Which app this user runs (admin: «تحديث التطبيق»). Never in the way of the request.
+  try { recordAppSeen(payload.userId, req.headers[APP_VERSION_HEADER]); } catch { /* ignore */ }
   next();
 }
 
