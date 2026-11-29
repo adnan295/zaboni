@@ -67,7 +67,7 @@ export default function AppVersionCard() {
             </span>
           ) : <span className="text-muted-foreground">…</span>}
           <Button size="sm" variant="outline" disabled={!stats?.old || remindText !== null}
-            onClick={() => setRemindText("نزلت نسخة جديدة من زبوني فيها متابعة الطلب خطوة بخطوة. افتح Google Play أو App Store وحدّث زبوني، أو من zaboni.site/download 🙏")}>
+            onClick={() => setRemindText("نزلت نسخة جديدة من زبوني فيها متابعة الطلب خطوة بخطوة. افتح Google Play أو App Store وحدّث زبوني، أو من zaboni.site 🙏")}>
             ذكّر أصحاب النسخ القديمة
           </Button>
           <div className="flex items-center gap-2 mr-auto">
@@ -94,7 +94,7 @@ export default function AppVersionCard() {
                 رسالة واتساب للقدام لما يصير طلبهم «عم يتحضّر»
               </span>
               <span className="text-xs text-muted-foreground">
-                (بتشرحلهم ليش شاشتهم بتقول «يتم البحث عن مندوب» وفيها رابط zaboni.site/download · مرة بالأسبوع لكل زبون و30 رسالة باليوم بالكتير · انبعتت لـ {legacyWa.sentLast7Days} آخر 7 أيام)
+                (بتشرحلهم ليش شاشتهم بتقول «يتم البحث عن مندوب» وفيها رابط zaboni.site · مرة بالأسبوع لكل زبون و30 رسالة باليوم بالكتير · انبعتت لـ {legacyWa.sentLast7Days} آخر 7 أيام)
               </span>
             </div>
           )}

@@ -11,7 +11,7 @@ import { whatsappManager } from "./whatsapp";
 
 export const LEGACY_NUDGE_KEY = "legacy_wa_nudge";
 export const LEGACY_NUDGE_EVERY_DAYS = 7;
-export const DOWNLOAD_URL = "https://zaboni.site/download";
+export const DOWNLOAD_URL = "https://zaboni.site";
 /** At most this many a day in total: the same WhatsApp numbers send login codes. */
 export const LEGACY_NUDGE_DAILY_CAP = 30;
 

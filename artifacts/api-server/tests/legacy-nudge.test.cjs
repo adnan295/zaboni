@@ -40,7 +40,7 @@ test("the message explains the «searching» screen and links to the stores", ()
   assert.match(t, /\*OTACOS\*/);
   assert.match(t, /يتم البحث عن مندوب قريب منك/, "the exact title the old screen shows");
   assert.doesNotMatch(t, /المطعم عم يحضّر/, "never claims the restaurant started before anyone called it");
-  assert.match(t, /https:\/\/zaboni\.site\/download/);
+  assert.match(t, /https:\/\/zaboni\.site\n/);
   assert.doesNotMatch(t, /المندوب استلم/, "never claims a courier that does not exist");
 });
 

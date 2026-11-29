@@ -28,7 +28,7 @@ export interface MinAppVersion {
   blockLegacy?: boolean;
 }
 
-export const UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من Google Play أو App Store (أو zaboni.site/download) لتقدر تطلب 🙏";
+export const UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من Google Play أو App Store (أو zaboni.site) لتقدر تطلب 🙏";
 export const COURIER_UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من المتجر لتقدر تقبل طلبات";
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
