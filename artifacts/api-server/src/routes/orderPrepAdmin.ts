@@ -1,7 +1,7 @@
 import { getMinApp, isOldAppUser, OLD_APP, OLD_APP_ACCEPT_PUSH, saveMinApp, validVersion } from "../lib/appVersion";
 import { sendPushToUsers, totalsFailedCount, totalsSentCount } from "../lib/push";
 import { notificationLogsTable } from "@workspace/db";
-import { getLegacyNudge, legacyNudgeSentRecently, saveLegacyNudge } from "../lib/legacyNudge";
+import { getLegacyNudge, legacyNudgeSentRecently, nudgeLegacyCustomer, saveLegacyNudge } from "../lib/legacyNudge";
 // Admin side of «عم يتحضّر» (lib/orderPrep.ts):
 //   POST /admin/orders/:id/ordered-from-restaurant   «طلبناه من المطعم»
 //   GET  /admin/orders/:id/courier-options          nearest couriers to the restaurant
@@ -205,7 +205,10 @@ router.post("/admin/orders/:id/assign", requireAdmin, async (req, res) => {
   notifyCouriersOrderTaken(orderId);
   let oldApp = false;
   try { oldApp = await isOldAppUser(order.userId); } catch { /* treat as new */ }
-  if (oldApp) void sendOrderPush(order.userId, OLD_APP_ACCEPT_PUSH, orderId);
+  if (oldApp) {
+    void sendOrderPush(order.userId, OLD_APP_ACCEPT_PUSH, orderId);
+    void nudgeLegacyCustomer({ id: orderId, userId: order.userId, restaurantName: order.restaurantName || order.placeName || "" }, "accepted");
+  }
   else if (firstPrep) void sendOrderPush(order.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
   const where = order.restaurantName || order.placeName || "طلب";
   void sendOrderPush(courierId, order.adminOrderedAt

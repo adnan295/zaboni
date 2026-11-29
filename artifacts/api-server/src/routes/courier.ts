@@ -582,7 +582,13 @@ router.post("/courier/orders/:orderId/accept", requireCourier, requireCurrentApp
   // Old apps show the courier right away and wait for a push saying so.
   let oldApp = false;
   try { oldApp = await isOldAppUser(accepted.userId); } catch { /* treat as new */ }
-  if (oldApp) await sendOrderPush(accepted.userId, OLD_APP_ACCEPT_PUSH, orderId);
+  if (oldApp) {
+    await sendOrderPush(accepted.userId, OLD_APP_ACCEPT_PUSH, orderId);
+    // WhatsApp invite to update (once a week; lib/legacyNudge). Loaded lazily, never in the way.
+    void import("../lib/legacyNudge")
+      .then((m) => m.nudgeLegacyCustomer({ id: orderId, userId: accepted.userId, restaurantName: accepted.restaurantName || accepted.placeName || "" }, "accepted"))
+      .catch(() => {});
+  }
   else if (accepted.firstPrep) await sendOrderPush(accepted.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
   // Map link to the restaurant on the courier's WhatsApp. Not awaited: never delays the accept.
   void sendCourierDirections(orderId, "to_restaurant");

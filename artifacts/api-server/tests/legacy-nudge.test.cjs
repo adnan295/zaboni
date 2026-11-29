@@ -72,3 +72,12 @@ test("never more than 30 a day in total", async () => {
   assert.equal(await m.nudgeLegacyCustomer(order), false);
   assert.equal(sent.length, 0);
 });
+
+test("when a courier takes the order first, the invite says so and never mentions the searching screen", () => {
+  const { m } = load({ enabled: true, claimed: true });
+  const t = m.legacyNudgeText("OTACOS", "مايا سويدان", "accepted");
+  assert.match(t, /مرحبا مايا/);
+  assert.match(t, /صار مع مندوبنا ورايح عالمطعم/);
+  assert.match(t, /https:\/\/zaboni\.site\n/);
+  assert.doesNotMatch(t, /يتم البحث عن مندوب/);
+});

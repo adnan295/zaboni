@@ -43,9 +43,20 @@ export async function saveLegacyNudge(v: LegacyNudge): Promise<void> {
   cache = { at: Date.now(), value: { enabled: v.enabled } };
 }
 
-export function legacyNudgeText(restaurantName: string, customerName?: string | null): string {
+/** prep: the order became «عم يتحضّر»; accepted: a courier took it (first). */
+export type NudgeMoment = "prep" | "accepted";
+
+export function legacyNudgeText(restaurantName: string, customerName?: string | null, moment: NudgeMoment = "prep"): string {
   const first = (customerName ?? "").trim().split(/\s+/)[0];
   const place = restaurantName.trim();
+  if (moment === "accepted") {
+    return (
+      `${first ? `مرحبا ${first} 👋` : "مرحبا 👋"}\n` +
+      `طلبك${place ? ` من *${place}*` : ""} صار مع مندوبنا ورايح عالمطعم يجيبو 🛵\n\n` +
+      `نزلت نسخة جديدة من زبوني 🎉 فيها بتتابع طلبك خطوة بخطوة: استلمنا طلبك ← عم يتحضّر ← بالطريق، وبتشوف المندوب عالخريطة لحظة بلحظة.\n` +
+      `حدّث التطبيق من هون:\n${DOWNLOAD_URL}\n\n— زبوني`
+    );
+  }
   return (
     `${first ? `أهلين ${first} 👋` : "أهلين 👋"}\n` +
     `طلبك${place ? ` من *${place}*` : ""} وصلنا وعم نتابعو مع المطعم 👨‍🍳\n\n` +
@@ -54,8 +65,12 @@ export function legacyNudgeText(restaurantName: string, customerName?: string | 
   );
 }
 
-/** Called when an order becomes «عم يتحضّر». Never throws. */
-export async function nudgeLegacyCustomer(o: { id: string; userId: string; restaurantName: string }): Promise<boolean> {
+/**
+ * Called when an order becomes «عم يتحضّر», and when a courier takes it (so a
+ * customer whose order was taken within the first minute is invited too). The
+ * once-a-week limit means one message, whichever comes first. Never throws.
+ */
+export async function nudgeLegacyCustomer(o: { id: string; userId: string; restaurantName: string }, moment: NudgeMoment = "prep"): Promise<boolean> {
   try {
     if (!(await getLegacyNudge()).enabled) return false;
     const today = await pool.query(`SELECT COUNT(*)::int AS n FROM users WHERE legacy_wa_sent_at > NOW() - INTERVAL '1 day'`);
@@ -70,7 +85,7 @@ export async function nudgeLegacyCustomer(o: { id: string; userId: string; resta
     );
     const u = rows[0];
     if (!u?.phone) return false;
-    const sent = await whatsappManager.sendMessage(String(u.phone), legacyNudgeText(o.restaurantName, u.name)).catch(() => false);
+    const sent = await whatsappManager.sendMessage(String(u.phone), legacyNudgeText(o.restaurantName, u.name, moment)).catch(() => false);
     if (!sent) await pool.query(`UPDATE users SET legacy_wa_sent_at = NULL WHERE id = $1`, [o.userId]).catch(() => {});
     logger.info({ orderId: o.id, userId: o.userId, sent }, "[legacy-nudge] WhatsApp update message");
     return sent;
