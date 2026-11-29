@@ -42,7 +42,8 @@ html, body, #map { width: 100%; height: 100%; }
 </style>
 </head><body><div id="map"></div>
 <script>
-var map = L.map('map', { zoomControl: false }).setView([34.7324, 36.7137], 14);
+// The cluster layer refuses a map without maxZoom (the vector base layer sets none), and that error stopped every pin.
+var map = L.map('map', { zoomControl: false, maxZoom: 19 }).setView([34.7324, 36.7137], 14);
 ${baseLayerJs("map")}
 var cluster = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45 });
 map.addLayer(cluster);

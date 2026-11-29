@@ -5,6 +5,7 @@
 // distance from the place to the customer instead of from the city centre.
 
 import { pool } from "@workspace/db";
+import { findZaboniDuplicate, type ZaboniRestaurant } from "./directoryDuplicates";
 
 export interface MenuSection {
   title: string;
@@ -188,13 +189,21 @@ export function validatePlace(p: PlaceInput): string | null {
 }
 
 /** Inserts or replaces places by id (a re-import updates instead of duplicating). */
-export async function upsertPlaces(inputs: PlaceInput[]): Promise<{ saved: number; rejected: { index: number; reason: string }[] }> {
+export async function upsertPlaces(inputs: PlaceInput[]): Promise<{ saved: number; rejected: { index: number; reason: string; restaurant?: string }[] }> {
   await ensureDirectorySchema();
-  const rejected: { index: number; reason: string }[] = [];
+  const rejected: { index: number; reason: string; restaurant?: string }[] = [];
   let saved = 0;
+  // Places already on Zaboni stay out of the directory (no duplicate without prices).
+  const { rows: rs } = await pool.query(`SELECT name, name_ar, phone, lat, lon FROM restaurants`);
+  const restaurants: ZaboniRestaurant[] = rs.map((r) => ({
+    name: String(r.name ?? ""), nameAr: String(r.name_ar ?? ""), phone: String(r.phone ?? ""),
+    lat: r.lat == null ? null : Number(r.lat), lon: r.lon == null ? null : Number(r.lon),
+  }));
   for (const [index, p] of inputs.entries()) {
     const reason = validatePlace(p);
     if (reason) { rejected.push({ index, reason }); continue; }
+    const dup = findZaboniDuplicate(p, restaurants);
+    if (dup) { rejected.push({ index, reason: "already_on_zaboni", restaurant: dup.nameAr || dup.name }); continue; }
     const id = p.id?.trim() || `dp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     await pool.query(
       `INSERT INTO directory_places (id, name_ar, phone, lat, lon, district, category, menu, menu_images, is_published, logo)

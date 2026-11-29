@@ -19,9 +19,15 @@ function load(mocks) {
 
 async function setup() {
   const pg = new PGlite();
-  await pg.exec(`CREATE TABLE orders (id TEXT PRIMARY KEY);`);
+  await pg.exec(`CREATE TABLE orders (id TEXT PRIMARY KEY);
+    CREATE TABLE restaurants (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_ar TEXT NOT NULL, phone TEXT, lat REAL, lon REAL);`);
   const pool = { query: (sql, args) => (args ? pg.query(sql, args) : pg.exec(sql).then((r) => r[r.length - 1] ?? { rows: [] })) };
-  return { pg, lib: load({ "@workspace/db": { pool } }) };
+  const dupJs = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../src/lib/directoryDuplicates.ts"), "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const dup = { exports: {} };
+  new Function("module", "exports", "require", dupJs)(dup, dup.exports, require);
+  return { pg, lib: load({ "@workspace/db": { pool }, "./directoryDuplicates": dup.exports }) };
 }
 
 const places = [
@@ -65,4 +71,12 @@ test("menus are cleaned: empty sections dropped, text trimmed", async () => {
   const p = await lib.getPlace("m");
   assert.deepEqual(JSON.parse(JSON.stringify(p.menu)), [{ title: "حلو", items: ["كنافة"] }]);
   await pg.close();
+});
+
+test("a restaurant already on Zaboni is refused, with its name", async () => {
+  const { pg, lib } = await setup();
+  await pg.exec(`INSERT INTO restaurants VALUES ('r1', 'Oregano pizza', 'بيتزا اورغانو', '0992503149', 34.730103, 36.70473);`);
+  const r = await lib.upsertPlaces([{ nameAr: "بيتزا أورغانو", lat: 34.7301, lon: 36.7047, menu: [{ title: "بيتزا", items: ["مرغريتا"] }] }]);
+  assert.equal(r.saved, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.rejected)), [{ index: 0, reason: "already_on_zaboni", restaurant: "بيتزا اورغانو" }]);
 });

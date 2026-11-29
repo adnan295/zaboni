@@ -1112,7 +1112,7 @@ export const api = {
     apiFetch<{ ok: boolean; orderedAt: string }>(`/admin/orders/${encodeURIComponent(orderId)}/ordered-from-restaurant`, { method: "POST" }),
   getDirectoryPlaces: () => apiFetch<DirectoryPlace[]>("/admin/directory/places"),
   saveDirectoryPlaces: (places: DirectoryPlaceInput[]) =>
-    apiFetch<{ saved: number; rejected: { index: number; reason: string }[] }>("/admin/directory/places", { method: "POST", body: JSON.stringify(places) }),
+    apiFetch<{ saved: number; rejected: { index: number; reason: string; restaurant?: string }[] }>("/admin/directory/places", { method: "POST", body: JSON.stringify(places) }),
   deleteDirectoryPlace: (id: string) =>
     apiFetch<{ deleted: boolean }>(`/admin/directory/places/${encodeURIComponent(id)}`, { method: "DELETE" }),
   getOtaUpdates: () => apiFetch<{ targets: OtaTarget[] }>("/admin/ota"),

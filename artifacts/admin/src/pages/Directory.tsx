@@ -58,7 +58,9 @@ export default function Directory() {
   const save = useMutation({
     mutationFn: (p: DirectoryPlaceInput) => api.saveDirectoryPlaces([p]),
     onSuccess: (r) => {
+      const dup = r.rejected.find((x) => x.reason === "already_on_zaboni");
       if (r.saved) { toast({ title: "انحفظ المحل" }); setEditing(null); refresh(); }
+      else if (dup) toast({ title: `ما انحفظ: «${dup.restaurant}» نازل عنا بزبوني، والدليل بس للمحلات يلي مو عنا`, variant: "destructive" });
       else toast({ title: "ما انحفظ: تأكد من الاسم والموقع", variant: "destructive" });
     },
     onError: () => toast({ title: "ما انحفظ، جرّب مرة تانية", variant: "destructive" }),
@@ -235,7 +237,11 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const bad = rows.filter((r) => r.error);
   const run = useMutation({
     mutationFn: () => api.saveDirectoryPlaces(good),
-    onSuccess: (r) => { toast({ title: `انضاف ${r.saved} محل للدليل` }); onDone(); },
+    onSuccess: (r) => {
+      const dups = r.rejected.filter((x) => x.reason === "already_on_zaboni");
+      toast({ title: `انضاف ${r.saved} محل للدليل${dups.length ? ` · ${dups.length} ما انضافوا لأنهن نازلين بزبوني: ${dups.map((d) => d.restaurant).join("، ")}` : ""}` });
+      onDone();
+    },
     onError: () => toast({ title: "ما زبط الاستيراد، جرّب مرة تانية", variant: "destructive" }),
   });
   return (
