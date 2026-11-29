@@ -12,6 +12,7 @@ import { getCrashAlertPhone } from "./crashReports";
 import { maskCourierPhone } from "./callBridge";
 import { autoPrepActive, dueSecondAlerts, expireUnsent, getAutoPrep, prepAlertText, withStage, setAutoPrepNow, startDuePrep, type PrepOrder } from "./orderPrep";
 import { notifyCouriersOrderTaken, notifyOrderUpdate, sendOrderPush } from "../orders/server";
+import { nudgeLegacyCustomer } from "./legacyNudge";
 
 const TICK_MS = 15_000;
 
@@ -38,6 +39,7 @@ export async function runOrderPrepTick(now = new Date()): Promise<void> {
     if (row) notifyOrderUpdate(o.userId, withStage(maskCourierPhone(row)));
     void sendOrderPush(o.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", o.id);
     void alertAdmin(o, false);
+    void nudgeLegacyCustomer(o);
   }
   for (const o of await dueSecondAlerts(now)) void alertAdmin(o, true);
 }

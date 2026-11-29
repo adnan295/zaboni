@@ -1122,6 +1122,9 @@ export const api = {
   saveAppVersion: (body: AppVersionSettings) =>
     apiFetch<AppVersionSettings>("/admin/app-version", { method: "PUT", body: JSON.stringify(body) }),
   getAppVersionStats: () => apiFetch<AppVersionStats>("/admin/app-version/stats"),
+  getLegacyWhatsapp: () => apiFetch<{ enabled: boolean; sentLast7Days: number }>("/admin/app-version/legacy-whatsapp"),
+  saveLegacyWhatsapp: (body: { enabled: boolean }) =>
+    apiFetch<{ enabled: boolean; sentLast7Days: number }>("/admin/app-version/legacy-whatsapp", { method: "PUT", body: JSON.stringify(body) }),
   remindOldApps: (body: { title: string; body: string }) =>
     apiFetch<{ users: number; sentCount: number; failedCount: number }>("/admin/app-version/remind-old", { method: "POST", body: JSON.stringify(body) }),
   getMetaAds: () => apiFetch<MetaAdsSettings>("/admin/meta-ads"),

@@ -10,6 +10,7 @@ import { SocksProxyAgent } from "socks-proxy-agent";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { sendAdminAlert } from "./waverifyMonitor";
 import { logger } from "./logger";
+import { statusAck, type StanzaNode } from "./whatsappAck";
 
 // Optional outbound proxy for the WhatsApp connection. WhatsApp blocks
 // connections from some regions (returning statusCode 405), so operators in a
@@ -151,6 +152,12 @@ class WhatsAppManager {
       });
 
       account.sock = sock;
+
+      // Ack top-level <status> stanzas, or WhatsApp drops us after ~50 min (lib/whatsappAck.ts).
+      sock.ws.on("CB:status", (node: StanzaNode) => {
+        const ack = statusAck(node);
+        if (ack) void sock.sendNode(ack as never).catch(() => {});
+      });
 
       sock.ev.on("creds.update", saveCreds);
 

@@ -74,3 +74,16 @@ test("each request is labelled with the app it came from", () => {
   assert.equal(m.appLabel(undefined), m.OLD_APP);
   assert.equal(m.appLabel("1.0.24 web"), "web");
 });
+
+test("a new app's plain requests (no header) never turn it back into «old»", () => {
+  const writes = [];
+  const c2 = { exports: {}, require: (id) => (id === "@workspace/db" ? { pool: { query: async (sql, args) => { writes.push(args); return { rows: [] }; } } } : {}), Date, JSON, Number, String, Math };
+  vm.runInNewContext(js, c2);
+  const a = c2.exports;
+  a.recordAppSeen("u1", "1.0.24 android", 0);
+  a.recordAppSeen("u1", undefined, 1000);
+  assert.deepEqual(writes.map((w) => w[1]), ["1.0.24"], "the header-less request is ignored");
+  a.recordAppSeen("u2", undefined, 0);
+  a.recordAppSeen("u2", "1.0.24 ios", 1000);
+  assert.deepEqual(writes.map((w) => w[1]), ["1.0.24", "old", "1.0.24"], "an «old» user who sends a version is new");
+});

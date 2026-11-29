@@ -1,4 +1,4 @@
-import { APP_VERSION_HEADER, COURIER_UPDATE_MESSAGE, requireCurrentApp, versionFromHeader } from "../lib/appVersion";
+import { APP_VERSION_HEADER, COURIER_UPDATE_MESSAGE, isOldAppUser, OLD_APP_ACCEPT_PUSH, requireCurrentApp, versionFromHeader } from "../lib/appVersion";
 
 // Courier apps from before 1.0.23 do not know «طلبناه من المطعم»: they get it written
 // into the order text, and no restaurant number to call (lib/orderPrep).
@@ -579,7 +579,11 @@ router.post("/courier/orders/:orderId/accept", requireCourier, requireCurrentApp
   // The customer sees «عم يتحضّر», not the courier, until pickup (lib/orderPrep).
   notifyOrderUpdate(accepted.userId, accepted);
   notifyCouriersOrderTaken(orderId);
-  if (accepted.firstPrep) await sendOrderPush(accepted.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
+  // Old apps show the courier right away and wait for a push saying so.
+  let oldApp = false;
+  try { oldApp = await isOldAppUser(accepted.userId); } catch { /* treat as new */ }
+  if (oldApp) await sendOrderPush(accepted.userId, OLD_APP_ACCEPT_PUSH, orderId);
+  else if (accepted.firstPrep) await sendOrderPush(accepted.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
   // Map link to the restaurant on the courier's WhatsApp. Not awaited: never delays the accept.
   void sendCourierDirections(orderId, "to_restaurant");
   // Write down the arrival time we are promising, to measure on-time delivery.

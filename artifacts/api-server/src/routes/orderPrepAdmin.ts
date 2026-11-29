@@ -1,6 +1,7 @@
-import { getMinApp, OLD_APP, saveMinApp, validVersion } from "../lib/appVersion";
+import { getMinApp, isOldAppUser, OLD_APP, OLD_APP_ACCEPT_PUSH, saveMinApp, validVersion } from "../lib/appVersion";
 import { sendPushToUsers, totalsFailedCount, totalsSentCount } from "../lib/push";
 import { notificationLogsTable } from "@workspace/db";
+import { getLegacyNudge, legacyNudgeSentRecently, saveLegacyNudge } from "../lib/legacyNudge";
 // Admin side of «عم يتحضّر» (lib/orderPrep.ts):
 //   POST /admin/orders/:id/ordered-from-restaurant   «طلبناه من المطعم»
 //   GET  /admin/orders/:id/courier-options          nearest couriers to the restaurant
@@ -52,6 +53,21 @@ router.get("/admin/app-version/stats", requireAdmin, async (_req, res) => {
     total: versions.reduce((a, v) => a + v.count, 0),
     versions,
   });
+});
+
+// WhatsApp to old-app customers when their order becomes «عم يتحضّر» (lib/legacyNudge).
+router.get("/admin/app-version/legacy-whatsapp", requireAdmin, async (_req, res) => {
+  res.json({ ...(await getLegacyNudge()), sentLast7Days: await legacyNudgeSentRecently() });
+});
+
+router.put("/admin/app-version/legacy-whatsapp", requireAdmin, async (req, res) => {
+  const body = z.object({ enabled: z.boolean() }).safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "bad_request" });
+    return;
+  }
+  await saveLegacyNudge(body.data);
+  res.json({ ...body.data, sentLast7Days: await legacyNudgeSentRecently() });
 });
 
 // Push only to customers still on an app from before 1.0.23.
@@ -187,7 +203,10 @@ router.post("/admin/orders/:id/assign", requireAdmin, async (req, res) => {
   notifyOrderUpdate(order.userId, order);
   notifyOrderUpdate(courierId, order);
   notifyCouriersOrderTaken(orderId);
-  if (firstPrep) void sendOrderPush(order.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
+  let oldApp = false;
+  try { oldApp = await isOldAppUser(order.userId); } catch { /* treat as new */ }
+  if (oldApp) void sendOrderPush(order.userId, OLD_APP_ACCEPT_PUSH, orderId);
+  else if (firstPrep) void sendOrderPush(order.userId, "👨‍🍳 طلبك عم يتحضّر بالمطعم", orderId);
   const where = order.restaurantName || order.placeName || "طلب";
   void sendOrderPush(courierId, order.adminOrderedAt
     ? `📦 الإدارة حوّلتلك طلب من ${where} · الإدارة طلبتو من المطعم، روح استلم مباشرة`

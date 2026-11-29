@@ -21,6 +21,12 @@ export default function AppVersionCard() {
   const [min, setMin] = useState<string | null>(null);
   const { data: stats } = useQuery({ queryKey: ["admin", "app-version-stats"], queryFn: api.getAppVersionStats, refetchInterval: 5 * 60_000 });
   const [remindText, setRemindText] = useState<string | null>(null);
+  const { data: legacyWa } = useQuery({ queryKey: ["admin", "legacy-whatsapp"], queryFn: api.getLegacyWhatsapp, refetchInterval: 5 * 60_000 });
+  const saveLegacyWa = useMutation({
+    mutationFn: api.saveLegacyWhatsapp,
+    onSuccess: (v) => { qc.setQueryData(["admin", "legacy-whatsapp"], v); toast({ title: v.enabled ? "رسالة الواتساب للقدام شغّالة" : "رسالة الواتساب للقدام مطفية" }); },
+    onError: () => toast({ title: "ما انحفظ", variant: "destructive" }),
+  });
   const remind = useMutation({
     mutationFn: api.remindOldApps,
     onSuccess: (r) => { setRemindText(null); toast({ title: r.users ? `انبعت لـ ${r.users} زبون (وصل لـ ${r.sentCount} جهاز)` : "ما في حدا على نسخة قديمة" }); },
@@ -61,7 +67,7 @@ export default function AppVersionCard() {
             </span>
           ) : <span className="text-muted-foreground">…</span>}
           <Button size="sm" variant="outline" disabled={!stats?.old || remindText !== null}
-            onClick={() => setRemindText(`نسختك من زبوني قديمة، ورح توقف عن استقبال الطلبات يوم ${new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("ar-SY", { weekday: "long", day: "numeric", month: "long" })}. حدّث التطبيق من المتجر لتضل تطلب وتتابع طلبك خطوة بخطوة 🙏`)}>
+            onClick={() => setRemindText("نزلت نسخة جديدة من زبوني فيها متابعة الطلب خطوة بخطوة. افتح Google Play أو App Store وحدّث زبوني، أو من zaboni.site/download 🙏")}>
             ذكّر أصحاب النسخ القديمة
           </Button>
           <div className="flex items-center gap-2 mr-auto">
@@ -78,6 +84,18 @@ export default function AppVersionCard() {
                 {remind.isPending ? "عم يبعت…" : `ابعت لـ ${stats?.old ?? 0} زبون`}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setRemindText(null)}>إلغاء</Button>
+            </div>
+          )}
+          {legacyWa && (
+            <div className="basis-full flex flex-wrap items-center gap-2">
+              <Switch checked={legacyWa.enabled} disabled={saveLegacyWa.isPending}
+                onCheckedChange={(enabled) => saveLegacyWa.mutate({ enabled })} />
+              <span className={legacyWa.enabled ? "font-semibold text-green-700" : "text-muted-foreground"}>
+                رسالة واتساب للقدام لما يصير طلبهم «عم يتحضّر»
+              </span>
+              <span className="text-xs text-muted-foreground">
+                (بتشرحلهم ليش شاشتهم بتقول «يتم البحث عن مندوب» وفيها رابط zaboni.site/download · مرة بالأسبوع لكل زبون و30 رسالة باليوم بالكتير · انبعتت لـ {legacyWa.sentLast7Days} آخر 7 أيام)
+              </span>
             </div>
           )}
           <div className="basis-full text-xs text-muted-foreground">

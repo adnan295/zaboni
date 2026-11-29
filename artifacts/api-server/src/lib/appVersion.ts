@@ -28,7 +28,7 @@ export interface MinAppVersion {
   blockLegacy?: boolean;
 }
 
-export const UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من المتجر لتقدر تطلب 🙏";
+export const UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من Google Play أو App Store (أو zaboni.site/download) لتقدر تطلب 🙏";
 export const COURIER_UPDATE_MESSAGE = "نسخة التطبيق عندك قديمة. حدّث زبوني من المتجر لتقدر تقبل طلبات";
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -156,11 +156,31 @@ export function appLabel(header: unknown): string {
 const SEEN_EVERY_MS = 6 * 60 * 60_000;
 const seen = new Map<string, { label: string; at: number }>();
 
+/**
+ * New apps also make a few plain requests without the header (notifications,
+ * /auth/me, push tokens). So "old" never replaces a version: a user is "old" only
+ * while every request we have seen from them came without one.
+ */
 export function recordAppSeen(userId: string, header: unknown, now = Date.now()): void {
   const label = appLabel(header);
   const last = seen.get(userId);
+  if (label === OLD_APP && last && last.label !== OLD_APP) return;
   if (last && last.label === label && now - last.at < SEEN_EVERY_MS) return;
   if (seen.size > 50_000) seen.clear();
   seen.set(userId, { label, at: now });
-  pool.query(`UPDATE users SET app_version = $2, app_seen_at = NOW() WHERE id = $1`, [userId, label]).catch(() => {});
+  pool.query(
+    `UPDATE users SET app_version = $2, app_seen_at = NOW()
+      WHERE id = $1 AND ($2 <> '${OLD_APP}' OR app_version IS NULL OR app_version = '${OLD_APP}')`,
+    [userId, label],
+  ).catch(() => {});
+}
+
+/** Push for an old-app customer when a courier takes the order: their screen now
+ *  shows the courier (and promises a notification), whatever stage we were in. */
+export const OLD_APP_ACCEPT_PUSH = "🛵 مندوبنا قبل طلبك ورايح عالمطعم يجيبو";
+
+/** Is this customer on an app from before 1.0.23 (users.app_version)? */
+export async function isOldAppUser(userId: string): Promise<boolean> {
+  const { rows } = await pool.query(`SELECT app_version FROM users WHERE id = $1 LIMIT 1`, [userId]);
+  return rows[0]?.app_version === OLD_APP;
 }
