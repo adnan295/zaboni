@@ -63,7 +63,7 @@ const CANCEL_REASON: Record<CancelReason, { icon: string; label: string }> = {
   unknown: { icon: "❔", label: "ما ذكر سبب" },
 };
 
-function WaitSettingsCard() {
+export function WaitSettingsCard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data } = useQuery({ queryKey: ["admin", "wait-settings"], queryFn: api.getWaitSettings });

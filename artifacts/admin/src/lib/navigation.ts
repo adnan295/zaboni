@@ -1,22 +1,50 @@
+/** Sidebar headings, in order. «top» has no heading. */
+export const navigationSections = [
+  { id: "top", label: "" },
+  { id: "work", label: "الشغل" },
+  { id: "grow", label: "النمو" },
+  { id: "system", label: "النظام" },
+  { id: "owner", label: "إلك لحالك" },
+] as const;
+
 export const navigationGroups = [
   {
     "id": "live",
-    "label": "المتابعة المباشرة",
-    "description": "صورة واضحة عن التشغيل الآن",
+    "section": "top",
+    "label": "التشغيل المباشر",
+    "description": "الطلبات يلي بدها إيدك هلق",
     "icon": "Activity",
     "items": [
       {
         "href": "/",
-        "label": "لوحة التحكم"
+        "label": "مباشر"
       },
       {
         "href": "/live-map",
         "label": "الخريطة الحية"
+      },
+      {
+        "href": "/classic",
+        "label": "اللوحة القديمة"
+      }
+    ]
+  },
+  {
+    "id": "today",
+    "section": "top",
+    "label": "اليوم",
+    "description": "أرقام اليوم وشو بانتظارك",
+    "icon": "CalendarDays",
+    "items": [
+      {
+        "href": "/today",
+        "label": "اليوم"
       }
     ]
   },
   {
     "id": "orders",
+    "section": "work",
     "label": "الطلبات",
     "description": "متابعة الطلب من إنشائه إلى التسليم",
     "icon": "Package",
@@ -37,13 +65,18 @@ export const navigationGroups = [
   },
   {
     "id": "restaurants",
-    "label": "المطاعم",
-    "description": "الشركاء وقوائمهم وأداؤهم",
+    "section": "work",
+    "label": "المطاعم والدليل",
+    "description": "الشركاء وقوائمهم وأماكن الدليل",
     "icon": "Building2",
     "items": [
       {
         "href": "/restaurants",
         "label": "المطاعم"
+      },
+      {
+        "href": "/directory",
+        "label": "الدليل"
       },
       {
         "href": "/restaurant-accounts",
@@ -61,8 +94,9 @@ export const navigationGroups = [
   },
   {
     "id": "drivers",
-    "label": "السائقون",
-    "description": "التوافر والأداء والاشتراكات",
+    "section": "work",
+    "label": "المناديب",
+    "description": "المناديب واشتراكاتهم وأداؤهم",
     "icon": "Bike",
     "items": [
       {
@@ -89,8 +123,9 @@ export const navigationGroups = [
   },
   {
     "id": "customers",
-    "label": "العملاء والدعم",
-    "description": "حسابات العملاء ومتابعة استفساراتهم",
+    "section": "work",
+    "label": "الزبائن والدعم",
+    "description": "الزبائن والدعم واشتراكاتهم",
     "icon": "Headphones",
     "items": [
       {
@@ -108,31 +143,20 @@ export const navigationGroups = [
       {
         "href": "/customer-subscriptions",
         "label": "اشتراكات العملاء"
+      },
+      {
+        "href": "/referrals",
+        "label": "الإحالات والمحافظ"
       }
     ]
   },
   {
     "id": "marketing",
-    "label": "التسويق وواجهة التطبيق",
-    "description": "المحتوى والحملات والعروض",
+    "section": "grow",
+    "label": "التسويق والعروض",
+    "description": "العروض وشكل التطبيق",
     "icon": "Sparkles",
     "items": [
-      {
-        "href": "/content",
-        "label": "المحتوى"
-      },
-      {
-        "href": "/restaurant-order",
-        "label": "ترتيب المطاعم"
-      },
-      {
-        "href": "/home-sections",
-        "label": "أقسام الرئيسية"
-      },
-      {
-        "href": "/categories",
-        "label": "التصنيفات"
-      },
       {
         "href": "/promos",
         "label": "أكواد الخصم"
@@ -146,22 +170,31 @@ export const navigationGroups = [
         "label": "اطلب واربح"
       },
       {
-        "href": "/directory",
-        "label": "دليل حمص"
-      },
-      {
-        "href": "/referrals",
-        "label": "الإحالات والمحافظ"
-      },
-      {
         "href": "/notifications",
         "label": "الإشعارات"
+      },
+      {
+        "href": "/content",
+        "label": "المحتوى"
+      },
+      {
+        "href": "/home-sections",
+        "label": "أقسام الرئيسية"
+      },
+      {
+        "href": "/restaurant-order",
+        "label": "ترتيب المطاعم"
+      },
+      {
+        "href": "/categories",
+        "label": "التصنيفات"
       }
     ]
   },
   {
     "id": "reports",
-    "label": "التقارير والمالية",
+    "section": "grow",
+    "label": "التقارير",
     "description": "الأداء والإيرادات والتقييمات",
     "icon": "TrendingUp",
     "items": [
@@ -181,21 +214,14 @@ export const navigationGroups = [
   },
   {
     "id": "settings",
-    "label": "الإعدادات والصلاحيات",
-    "description": "إعدادات التشغيل وقنوات التواصل",
+    "section": "system",
+    "label": "الإعدادات",
+    "description": "إعدادات التشغيل والتطبيق والاتصال",
     "icon": "Settings",
     "items": [
       {
-        "href": "/work-zones",
-        "label": "مناطق العمل"
-      },
-      {
-        "href": "/coverage-area",
-        "label": "منطقة التغطية"
-      },
-      {
-        "href": "/delivery-zones",
-        "label": "نطاقات التوصيل"
+        "href": "/settings",
+        "label": "الإعدادات"
       },
       {
         "href": "/whatsapp",
@@ -206,12 +232,33 @@ export const navigationGroups = [
         "label": "هاتف الإدارة"
       },
       {
-        "href": "/crashes",
-        "label": "أعطال التطبيق"
+        "href": "/delivery-zones",
+        "label": "نطاقات التوصيل"
       },
       {
-        "href": "/settings",
-        "label": "الإعدادات"
+        "href": "/coverage-area",
+        "label": "منطقة التغطية"
+      },
+      {
+        "href": "/work-zones",
+        "label": "مناطق العمل"
+      },
+      {
+        "href": "/crashes",
+        "label": "أعطال التطبيق"
+      }
+    ]
+  },
+  {
+    "id": "owner",
+    "section": "owner",
+    "label": "غرفة البيانات",
+    "description": "وين ضعفنا ووين قوتنا",
+    "icon": "Lock",
+    "items": [
+      {
+        "href": "/data-room",
+        "label": "غرفة البيانات"
       }
     ]
   }

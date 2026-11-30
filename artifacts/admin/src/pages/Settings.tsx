@@ -1,5 +1,13 @@
 import DirectDownloadCard from "@/components/DirectDownloadCard";
 import CourierDirectionsCard from "@/components/CourierDirectionsCard";
+import { AutoPrepSwitch } from "@/components/PrepAlerts";
+import { WaitSettingsCard } from "@/components/SearchWaitPanel";
+import AppVersionCard from "@/components/AppVersionCard";
+import OtaUpdatesCard from "@/components/OtaUpdatesCard";
+import MetaAdsCard from "@/components/MetaAdsCard";
+import WhatsAppStatusCard from "@/components/WhatsAppStatusCard";
+import BackupStatusCard from "@/components/BackupStatusCard";
+import { Link } from "wouter";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, setAdminToken, type HomeFilter, type TabBarItem, type AvailableTabType } from "@/lib/api";
@@ -24,7 +32,26 @@ import {
 } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 
+const SETTINGS_TABS = [
+  { id: "ops", label: "التشغيل" },
+  { id: "zones", label: "المناطق والأسعار" },
+  { id: "app", label: "التطبيق" },
+  { id: "contact", label: "الاتصال" },
+  { id: "system", label: "النظام" },
+] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
+
+function initialTab(): SettingsTab {
+  const h = typeof window !== "undefined" ? window.location.hash.slice(1) : "";
+  return SETTINGS_TABS.some((t) => t.id === h) ? (h as SettingsTab) : "ops";
+}
+
 export default function Settings() {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const selectTab = (t: SettingsTab) => {
+    setTab(t);
+    try { window.history.replaceState(null, "", `#${t}`); } catch { /* ignore */ }
+  };
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -250,64 +277,141 @@ export default function Settings() {
     <div className="p-6 max-w-3xl mx-auto space-y-6" dir="rtl">
       <div>
         <h1 className="text-2xl font-bold">الإعدادات</h1>
-        <p className="text-muted-foreground text-sm mt-1">إعدادات بوابة SMS والأمان</p>
+        <p className="text-muted-foreground text-sm mt-1">كل إعداد بمكانو: التشغيل، المناطق والأسعار، التطبيق، الاتصال، النظام</p>
       </div>
 
-      {/* Admin Password Section */}
-      <DirectDownloadCard />
+      <div role="tablist" aria-label="أقسام الإعدادات" className="flex flex-wrap gap-2">
+        {SETTINGS_TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => selectTab(t.id)}
+            className={`rounded-full border px-4 py-2 text-sm ${tab === t.id ? "border-red-200 bg-red-50 font-extrabold text-red-700" : "bg-card text-foreground/80 hover:bg-muted"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "ops" && (<>
+      <AutoPrepSwitch />
+      <WaitSettingsCard />
       <CourierDirectionsCard />
+      </>)}
+
+      {tab === "zones" && (<>
+      {/* Errand (external) order delivery fee */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🔐</span>
+            <span className="text-2xl">🛍</span>
             <div>
-              <CardTitle>تغيير كلمة سر الإدارة</CardTitle>
+              <CardTitle>رسوم الطلب الخارجي</CardTitle>
               <CardDescription>
-                كلمة السر هذه تُستخدم لتسجيل الدخول إلى لوحة الإدارة. غيّرها إلى كلمة قوية قبل الإطلاق.
+                رسوم توصيل الطلب الحر (اطلب من أي مكان). يتغيّر فورًا للجميع بدون الحاجة لتحديث التطبيق.
               </CardDescription>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="pw-current">كلمة السر الحالية</Label>
+            <Label htmlFor="errand-fee">رسوم التوصيل (ل.س)</Label>
             <Input
-              id="pw-current"
-              type="password"
-              autoComplete="current-password"
-              value={pwCurrent}
-              onChange={(e) => setPwCurrent(e.target.value)}
-              placeholder="أدخل كلمة السر الحالية"
+              id="errand-fee"
+              dir="ltr"
+              className="text-left"
+              inputMode="numeric"
+              placeholder="150"
+              value={errandFee}
+              onChange={(e) => setErrandFee(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="pw-new">كلمة السر الجديدة</Label>
-            <Input
-              id="pw-new"
-              type="password"
-              autoComplete="new-password"
-              value={pwNew}
-              onChange={(e) => setPwNew(e.target.value)}
-              placeholder="8 أحرف على الأقل"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="pw-confirm">تأكيد كلمة السر الجديدة</Label>
-            <Input
-              id="pw-confirm"
-              type="password"
-              autoComplete="new-password"
-              value={pwConfirm}
-              onChange={(e) => setPwConfirm(e.target.value)}
-              placeholder="أعد إدخال كلمة السر الجديدة"
-            />
-          </div>
-          <Button onClick={handleChangePassword} disabled={changePasswordMutation.isPending}>
-            {changePasswordMutation.isPending ? "جاري الحفظ..." : "تغيير كلمة السر"}
+          <Button
+            onClick={handleErrandFeeSave}
+            disabled={errandFeeSaveMutation.isPending}
+            className="w-full bg-orange-500 hover:bg-orange-600"
+          >
+            {errandFeeSaveMutation.isPending ? "جاري الحفظ..." : "حفظ الرسوم"}
           </Button>
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>المناطق على الخريطة</CardTitle>
+          <CardDescription>وين منوصّل، ووين بيشتغل كل مندوب، ونطاقات أسعار التوصيل</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <Link href="/delivery-zones"><Button variant="outline">نطاقات التوصيل</Button></Link>
+          <Link href="/coverage-area"><Button variant="outline">منطقة التغطية</Button></Link>
+          <Link href="/work-zones"><Button variant="outline">مناطق العمل</Button></Link>
+        </CardContent>
+      </Card>
+      </>)}
 
+      {tab === "app" && (<>
+      <AppVersionCard />
+      <OtaUpdatesCard />
+      <DirectDownloadCard />
+      <HomeFiltersCard />
+      <TabBarCard />
+      {/* Payment QR Code Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">📲</span>
+            <div>
+              <CardTitle>QR كود الدفع</CardTitle>
+              <CardDescription>
+                ارفع صورة QR لحساب الدفع (سيريتل كاش / MTN) — ستظهر للسائق في شاشة المحفظة
+              </CardDescription>
+            </div>
+            <div className="mr-auto">
+              {paymentQrUrl ? (
+                <Badge variant="default" className="bg-green-600">مُعدَّل ✓</Badge>
+              ) : (
+                <Badge variant="secondary">غير مُعدَّل</Badge>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ImageUpload
+            label="صورة QR الدفع"
+            value={paymentQrUrl}
+            onChange={setPaymentQrUrl}
+          />
+          <div className="flex gap-3">
+            <Button
+              onClick={handleQrSave}
+              disabled={qrSaveMutation.isPending}
+              className="flex-1 bg-orange-500 hover:bg-orange-600"
+            >
+              {qrSaveMutation.isPending ? "جاري الحفظ..." : "حفظ QR الدفع"}
+            </Button>
+            {paymentQrUrl && (
+              <Button
+                onClick={handleQrDelete}
+                disabled={qrSaveMutation.isPending}
+                variant="outline"
+                className="shrink-0 text-destructive border-destructive hover:bg-destructive/10"
+              >
+                حذف QR
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            الصورة ستظهر للسائق في شاشة "محفظتي" تحت سجل المعاملات — فقط إذا كانت مرفوعة
+          </p>
+        </CardContent>
+      </Card>
+      <MetaAdsCard />
+      </>)}
+
+      {tab === "contact" && (<>
+      <WhatsAppStatusCard />
+      <Card>
+        <CardHeader>
+          <CardTitle>هاتف الإدارة</CardTitle>
+          <CardDescription>الخط يلي بيتصل منو السنترال بالمطاعم والزبائن</CardDescription>
+        </CardHeader>
+        <CardContent><Link href="/call-line"><Button variant="outline">افتح إعدادات الخط</Button></Link></CardContent>
+      </Card>
       {/* SMS Gateway Section */}
       <Card>
         <CardHeader>
@@ -407,7 +511,6 @@ export default function Settings() {
           </Button>
         </CardContent>
       </Card>
-
       {/* Test SMS Section */}
       <Card>
         <CardHeader>
@@ -460,7 +563,6 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
-
       {/* Alert Webhook URL Section */}
       <Card>
         <CardHeader>
@@ -535,7 +637,60 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
+      </>)}
 
+      {tab === "system" && (<>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">🔐</span>
+            <div>
+              <CardTitle>تغيير كلمة سر الإدارة</CardTitle>
+              <CardDescription>
+                كلمة السر هذه تُستخدم لتسجيل الدخول إلى لوحة الإدارة. غيّرها إلى كلمة قوية قبل الإطلاق.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="pw-current">كلمة السر الحالية</Label>
+            <Input
+              id="pw-current"
+              type="password"
+              autoComplete="current-password"
+              value={pwCurrent}
+              onChange={(e) => setPwCurrent(e.target.value)}
+              placeholder="أدخل كلمة السر الحالية"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pw-new">كلمة السر الجديدة</Label>
+            <Input
+              id="pw-new"
+              type="password"
+              autoComplete="new-password"
+              value={pwNew}
+              onChange={(e) => setPwNew(e.target.value)}
+              placeholder="8 أحرف على الأقل"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pw-confirm">تأكيد كلمة السر الجديدة</Label>
+            <Input
+              id="pw-confirm"
+              type="password"
+              autoComplete="new-password"
+              value={pwConfirm}
+              onChange={(e) => setPwConfirm(e.target.value)}
+              placeholder="أعد إدخال كلمة السر الجديدة"
+            />
+          </div>
+          <Button onClick={handleChangePassword} disabled={changePasswordMutation.isPending}>
+            {changePasswordMutation.isPending ? "جاري الحفظ..." : "تغيير كلمة السر"}
+          </Button>
+        </CardContent>
+      </Card>
       {/* Security Section */}
       <Card>
         <CardHeader>
@@ -576,97 +731,8 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
-
-      {/* Payment QR Code Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">📲</span>
-            <div>
-              <CardTitle>QR كود الدفع</CardTitle>
-              <CardDescription>
-                ارفع صورة QR لحساب الدفع (سيريتل كاش / MTN) — ستظهر للسائق في شاشة المحفظة
-              </CardDescription>
-            </div>
-            <div className="mr-auto">
-              {paymentQrUrl ? (
-                <Badge variant="default" className="bg-green-600">مُعدَّل ✓</Badge>
-              ) : (
-                <Badge variant="secondary">غير مُعدَّل</Badge>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <ImageUpload
-            label="صورة QR الدفع"
-            value={paymentQrUrl}
-            onChange={setPaymentQrUrl}
-          />
-          <div className="flex gap-3">
-            <Button
-              onClick={handleQrSave}
-              disabled={qrSaveMutation.isPending}
-              className="flex-1 bg-orange-500 hover:bg-orange-600"
-            >
-              {qrSaveMutation.isPending ? "جاري الحفظ..." : "حفظ QR الدفع"}
-            </Button>
-            {paymentQrUrl && (
-              <Button
-                onClick={handleQrDelete}
-                disabled={qrSaveMutation.isPending}
-                variant="outline"
-                className="shrink-0 text-destructive border-destructive hover:bg-destructive/10"
-              >
-                حذف QR
-              </Button>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            الصورة ستظهر للسائق في شاشة "محفظتي" تحت سجل المعاملات — فقط إذا كانت مرفوعة
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Errand (external) order delivery fee */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">🛍</span>
-            <div>
-              <CardTitle>رسوم الطلب الخارجي</CardTitle>
-              <CardDescription>
-                رسوم توصيل الطلب الحر (اطلب من أي مكان). يتغيّر فورًا للجميع بدون الحاجة لتحديث التطبيق.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="errand-fee">رسوم التوصيل (ل.س)</Label>
-            <Input
-              id="errand-fee"
-              dir="ltr"
-              className="text-left"
-              inputMode="numeric"
-              placeholder="150"
-              value={errandFee}
-              onChange={(e) => setErrandFee(e.target.value)}
-            />
-          </div>
-          <Button
-            onClick={handleErrandFeeSave}
-            disabled={errandFeeSaveMutation.isPending}
-            className="w-full bg-orange-500 hover:bg-orange-600"
-          >
-            {errandFeeSaveMutation.isPending ? "جاري الحفظ..." : "حفظ الرسوم"}
-          </Button>
-        </CardContent>
-      </Card>
-
-
-      <HomeFiltersCard />
-      <TabBarCard />
+      <BackupStatusCard />
+      </>)}
     </div>
   );
 }

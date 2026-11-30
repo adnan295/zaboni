@@ -30,6 +30,9 @@ import ChatMonitor from "@/pages/ChatMonitor";
 import WhatsApp from "@/pages/WhatsApp";
 import Crashes from "@/pages/Crashes";
 import BusinessReports from "@/pages/BusinessReports";
+import DataRoom from "@/pages/DataRoom";
+import LiveOps from "@/pages/LiveOps";
+import Today from "@/pages/Today";
 import CallLine from "@/pages/CallLine";
 import Stamps from "@/pages/Stamps";
 import Directory from "@/pages/Directory";
@@ -61,7 +64,9 @@ function Router({ onLogout }: { onLogout: () => void }) {
   return (
     <Layout onLogout={onLogout}>
       <Switch>
-        <Route path="/" component={Dashboard} />
+        <Route path="/" component={LiveOps} />
+        <Route path="/today" component={Today} />
+        <Route path="/classic" component={Dashboard} />
         <Route path="/restaurants" component={Restaurants} />
         <Route path="/orders" component={Orders} />
         <Route path="/couriers" component={Couriers} />
@@ -87,6 +92,7 @@ function Router({ onLogout }: { onLogout: () => void }) {
         <Route path="/stamps" component={Stamps} />
         <Route path="/directory" component={Directory} />
         <Route path="/reports" component={BusinessReports} />
+        <Route path="/data-room" component={DataRoom} />
         <Route path="/kitchen" component={Kitchen} />
         <Route path="/home-sections" component={HomeSections} />
         <Route path="/restaurant-accounts" component={RestaurantAccounts} />

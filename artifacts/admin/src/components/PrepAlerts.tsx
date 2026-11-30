@@ -32,7 +32,7 @@ export default function PrepAlerts() {
  * before («استلمنا طلبك», still cancellable), because nobody is there to order
  * from the restaurant.
  */
-function AutoPrepSwitch() {
+export function AutoPrepSwitch() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data } = useQuery({ queryKey: ["admin", "auto-prep"], queryFn: api.getAutoPrep, refetchInterval: 60_000 });

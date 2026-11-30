@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { Activity, Package, Building2, Bike, Headphones, Sparkles, TrendingUp, Settings, Search, ChevronLeft } from "lucide-react";
-import { navigationGroups, findNavigation, searchNavigation } from "@/lib/navigation";
+import { Activity, Package, Building2, Bike, Headphones, Sparkles, TrendingUp, Settings, Search, ChevronLeft, CalendarDays, Lock, Menu } from "lucide-react";
+import { navigationGroups, navigationSections, findNavigation, searchNavigation } from "@/lib/navigation";
 import "./workspace.css";
 import { Link, useLocation } from "wouter";
 import { clearAdminToken, getAdminToken, api } from "@/lib/api";
@@ -18,7 +18,7 @@ interface LayoutProps {
   onLogout: () => void;
 }
 
-const groupIcons = { Activity, Package, Building2, Bike, Headphones, Sparkles, TrendingUp, Settings };
+const groupIcons = { Activity, Package, Building2, Bike, Headphones, Sparkles, TrendingUp, Settings, CalendarDays, Lock };
 
 export default function Layout({ children, onLogout }: LayoutProps) {
   const [location] = useLocation();
@@ -61,10 +61,11 @@ export default function Layout({ children, onLogout }: LayoutProps) {
     refetchInterval: 10_000,
   });
 
-  const { data: slaAlerts = [] } = useQuery({
-    queryKey: ["admin", "sla-alerts", 10],
-    queryFn: () => api.getSlaAlerts(10),
-    refetchInterval: 30_000,
+  // Same query as the live board, so the badge and the board always agree.
+  const { data: live } = useQuery({
+    queryKey: ["admin", "ops", "live"],
+    queryFn: api.getOpsLive,
+    refetchInterval: 10_000,
   });
 
   const { data: supportUnread } = useQuery({
@@ -95,7 +96,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
       .filter((s) => s.status !== "delivered" && s.status !== "cancelled")
       .reduce((sum, s) => sum + Number(s.count), 0) ?? 0;
 
-  const slaAlertCount = slaAlerts.length;
+  const needsCallCount = live?.counts.needsCall ?? 0;
 
   const handleLogout = () => {
     clearAdminToken();
@@ -177,15 +178,21 @@ export default function Layout({ children, onLogout }: LayoutProps) {
         </div>
 
         <nav aria-label="الأقسام الرئيسية" className="workspace-navigation flex-1 overflow-y-auto">
-          {navigationGroups.map(group => {
-            const Icon = groupIcons[group.icon];
-            const count = group.id === "orders" ? activeOrders : group.id === "live" ? slaAlertCount : group.id === "drivers" ? pendingSubCount : group.id === "customers" ? supportUnreadCount : 0;
-            return <Link key={group.id} href={group.items[0].href} aria-current={group.id === currentGroup.id ? "true" : undefined} title={group.label} onClick={() => setMobileOpen(false)} className={cn("workspace-nav-link", group.id === currentGroup.id && "selected", collapsed && "compact")}>
-              <Icon size={20} aria-hidden="true" />
-              <span>{group.label}</span>
-              {count > 0 && <b className="workspace-count" aria-label={`${count} بحاجة للمتابعة`}>{count}</b>}
-              {group.id === "settings" && (waAlert || waError) && <i className="workspace-warning" title="تحقق من حالة واتساب" />}
-            </Link>;
+          {navigationSections.map(section => {
+            const groups = navigationGroups.filter(g => g.section === section.id);
+            return <div key={section.id} className="workspace-nav-section">
+              {section.label && !collapsed && <p className="workspace-nav-heading">{section.label}</p>}
+              {groups.map(group => {
+                const Icon = groupIcons[group.icon];
+                const count = group.id === "live" ? needsCallCount : group.id === "orders" ? activeOrders : group.id === "drivers" ? pendingSubCount : group.id === "customers" ? supportUnreadCount : 0;
+                return <Link key={group.id} href={group.items[0].href} aria-current={group.id === currentGroup.id ? "true" : undefined} title={group.label} onClick={() => setMobileOpen(false)} className={cn("workspace-nav-link", group.id === currentGroup.id && "selected", group.id === "owner" && "owner", collapsed && "compact")}>
+                  <Icon size={20} aria-hidden="true" />
+                  <span>{group.label}</span>
+                  {count > 0 && <b className={cn("workspace-count", group.id === "live" && "urgent")} aria-label={`${count} بحاجة للمتابعة`}>{count}</b>}
+                  {group.id === "settings" && (waAlert || waError) && <i className="workspace-warning" title="تحقق من حالة واتساب" />}
+                </Link>;
+              })}
+            </div>;
           })}
         </nav>
 
@@ -246,6 +253,25 @@ export default function Layout({ children, onLogout }: LayoutProps) {
           {children}
         </div>
       </main>
+
+      {/* Phones: the four things a dispatcher reaches for, always one tap away. */}
+      <nav aria-label="التنقل السريع" className="workspace-bottom-bar lg:hidden">
+        {([
+          { href: "/", label: "مباشر", icon: Activity, count: needsCallCount },
+          { href: "/orders", label: "الطلبات", icon: Package, count: 0 },
+          { href: "/couriers", label: "المناديب", icon: Bike, count: 0 },
+        ] as const).map(({ href, label, icon: Icon, count }) => (
+          <Link key={href} href={href} aria-current={location === href ? "page" : undefined} className={cn(location === href && "selected")}>
+            <Icon size={22} aria-hidden="true" />
+            <span>{label}</span>
+            {count > 0 && <b>{count}</b>}
+          </Link>
+        ))}
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="باقي الأقسام">
+          <Menu size={22} aria-hidden="true" />
+          <span>المزيد</span>
+        </button>
+      </nav>
     </div>
   );
 }

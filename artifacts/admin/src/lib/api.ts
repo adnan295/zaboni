@@ -637,6 +637,66 @@ export interface CallLogRow {
 }
 export interface CallBridgeState { enabled: boolean; masking: boolean; lines: CallLine[]; calls: CallLogRow[] }
 
+
+// «التشغيل المباشر» (api-server lib/opsLive).
+export type LiveOrder = {
+  id: string; orderText: string; restaurantName: string; restaurantNote: string | null; restaurantPhone: string | null;
+  address: string; orderType: string; placeName: string | null; total: number | null; createdAt: string; ageMinutes: number;
+  prepStartedAt: string | null; adminOrderedAt: string | null; customerName: string | null; customerPhone: string | null;
+  status: string; courierId: string | null; courierName: string | null; courierPhone: string | null; statusSince: string;
+};
+export type LiveCourier = { id: string; name: string; phone: string; activeOrders: number; todayDeliveries: number; locationAgeMinutes: number | null };
+export type OpsLive = {
+  needsCall: LiveOrder[]; searching: LiveOrder[]; moving: LiveOrder[];
+  freeCouriers: LiveCourier[]; busyCouriers: LiveCourier[];
+  counts: { needsCall: number; searching: number; moving: number; freeCouriers: number; onlineCouriers: number };
+  alertMinutes: number;
+};
+export type OrderDetail = LiveOrder & {
+  deliveryFee: number; paymentMethod: string; estimatedMinutes: number; cancelReason: string | null; promisedBy: string | null;
+  history: { status: string; note: string | null; at: string }[]; chatMessages: number;
+};
+
+// «غرفة البيانات» (api-server lib/ownerInsights). The owner password travels in
+// its own header and lives only in sessionStorage, so closing the tab locks it.
+const OWNER_KEY = "zaboni_owner_password";
+export function getOwnerPassword(): string | null {
+  try { return sessionStorage.getItem(OWNER_KEY); } catch { return null; }
+}
+export function setOwnerPasswordSession(pw: string | null): void {
+  try { if (pw) sessionStorage.setItem(OWNER_KEY, pw); else sessionStorage.removeItem(OWNER_KEY); } catch { /* private mode */ }
+}
+const ownerHeaders = (pw?: string | null): Record<string, string> => {
+  const p = pw ?? getOwnerPassword();
+  return p ? { "X-Owner-Password": p } : {};
+};
+
+export type OwnerLosses = { noCourier: number; tooSlow: number; changedMind: number; wrongOrder: number; foundElsewhere: number; admin: number; other: number };
+export type OwnerPeriodNumbers = {
+  funnel: { placed: number; accepted: number; pickedUp: number; delivered: number; cancelled: number; losses: OwnerLosses; courierDrops: number; adminTouched: number };
+  money: { courierSubscriptions: number; customerSubscriptions: number; discounts: number; deliveryFees: number; revenuePerDelivered: number | null };
+  supportTickets: number;
+  oldAppOrders: number;
+  directoryOrders: number;
+};
+export type OwnerCallout = { key: string; title: string; detail: string; score: number };
+export type OwnerInsights = {
+  days: 7 | 28 | 90;
+  generatedAt: string;
+  current: OwnerPeriodNumbers;
+  previous: OwnerPeriodNumbers;
+  weeks: { weeksAgo: number; orders: number; waitMinutes: number | null; pickupMinutes: number | null; rideMinutes: number | null; totalMinutes: number | null; onTimePercent: number | null }[];
+  hours: { hour: number; orders: number; ordersPerDay: number; waitMinutes: number | null; noCourierCancels: number; activeCouriers: number | null }[];
+  restaurants: { name: string; orders: number; deliveredPercent: number; pickupMinutes: number | null; stars: number | null; ratings: number; repeatPercent: number | null; flag: "strong" | "slow" | "low_rating" | "normal" }[];
+  hiddenRestaurants: number;
+  idleRestaurants: string[];
+  couriers: { id: string; name: string; offers: number; accepted: number; acceptPercent: number | null; drops: number; delivered: number; onTimePercent: number | null; subscriptionEndsAt: string | null; flag: "strong" | "weak" | "normal" }[];
+  customers: { newCustomers: number; returningCustomers: number; cohortSize: number; repeat30Percent: number | null; repeatAfterGoodPercent: number | null; repeatAfterLatePercent: number | null; repeatAfterCancelPercent: number | null; goodFirst: number; lateFirst: number; cancelledFirst: number };
+  overallPickupMinutes: number | null;
+  weak: OwnerCallout[];
+  strong: OwnerCallout[];
+};
+
 export const api = {
   get: <T>(path: string) => apiFetch<T>(path),
   post: <T>(path: string, body: unknown) => apiFetch<T>(path, { method: "POST", body: JSON.stringify(body) }),
@@ -1147,6 +1207,16 @@ export const api = {
   getStuckOrders: () => apiFetch<StuckOrders>("/admin/orders/stuck"),
   getBackupStatus: () => apiFetch<BackupStatus>("/admin/backups/status"),
   getToday: () => apiFetch<TodayPulse>("/admin/today"),
+  getOpsLive: () => apiFetch<OpsLive>("/admin/ops/live"),
+  getOrderDetail: (id: string) => apiFetch<OrderDetail>(`/admin/ops/orders/${encodeURIComponent(id)}`),
+  getOwnerStatus: () => apiFetch<{ configured: boolean }>("/admin/owner/status"),
+  setupOwnerPassword: (password: string) =>
+    apiFetch<{ ok: true }>("/admin/owner/setup", { method: "POST", body: JSON.stringify({ password }) }),
+  unlockOwner: (password: string) =>
+    apiFetch<{ ok: true }>("/admin/owner/unlock", { method: "POST", headers: ownerHeaders(password) }),
+  changeOwnerPassword: (password: string) =>
+    apiFetch<{ ok: true }>("/admin/owner/password", { method: "POST", headers: ownerHeaders(), body: JSON.stringify({ password }) }),
+  getOwnerInsights: (days: number) => apiFetch<OwnerInsights>(`/admin/owner/insights?days=${days}`, { headers: ownerHeaders() }),
   getSpeedReport: (days: number) => apiFetch<SpeedReport>(`/admin/reports/speed?days=${days}`),
   getCourierEconomics: (days: number) => apiFetch<CourierEconomics>(`/admin/reports/courier-economics?days=${days}`),
   getRestaurantSales: (days: number, commissionPct?: number) =>

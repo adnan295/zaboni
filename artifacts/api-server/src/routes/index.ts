@@ -27,6 +27,8 @@ import tilesRouter from "./tiles";
 import otaRouter from "./ota";
 import orderPrepAdminRouter from "./orderPrepAdmin";
 import metaAdminRouter from "./metaAdmin";
+import ownerRouter from "./owner";
+import opsRouter from "./ops";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -40,6 +42,10 @@ router.use(restaurantsRouter);
 router.use(adminRouter);
 router.use(orderPrepAdminRouter);
 router.use(metaAdminRouter);
+// «غرفة البيانات»: admin password, then the owner's own one.
+router.use(ownerRouter);
+// «التشغيل المباشر» board and order details for the new admin screens.
+router.use(opsRouter);
 router.use(notificationsRouter);
 router.use(storageRouter);
 router.use(restaurantPortalRouter);
