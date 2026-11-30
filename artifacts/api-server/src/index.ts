@@ -6,6 +6,7 @@ import { setupOrdersNamespace, notifyNearbyCouriers, notifyOrderUpdate, sendOrde
 import { ensureDispatchSchema, startOrderDispatchJob, dispatchOrderNow } from "./lib/orderDispatch";
 import { startSearchWatchJob } from "./lib/searchWatch";
 import { ensureCrashSchema, startCrashRetentionJob } from "./lib/crashReports";
+import { ensureCourierPresenceSchema, startCourierPresenceJob } from "./lib/courierPresence";
 import { startApkMirrorJob } from "./lib/apkMirror";
 import { startBackupWatchJob } from "./lib/backupStatus";
 import { ensurePerformanceIndexes } from "./lib/dbIndexes";
@@ -84,6 +85,7 @@ await ensureOrderCreationSchema();
 await ensureCrashSchema();
 await ensurePerformanceIndexes();
 await ensureCourierActivitySchema();
+await ensureCourierPresenceSchema();
 await ensureDevicePlatformSchema();
 await ensureAppSeenSchema();
 await ensureLegacyNudgeSchema();
@@ -106,6 +108,8 @@ httpServer.listen(port, (err?: Error) => {
   startApkMirrorJob();
   startBackupWatchJob();
   startCourierActivityJob();
+  // «لسا شغّال؟» to couriers left on and quiet; switched off if no answer.
+  startCourierPresenceJob();
   // «عم يتحضّر» after a minute without a courier, and the admin alerts.
   startOrderPrepJob();
   // Hands pre-ordered meals to couriers shortly before their delivery window and

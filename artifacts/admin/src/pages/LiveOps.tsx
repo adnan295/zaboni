@@ -79,13 +79,21 @@ function Row({ o, onOpen, right }: { o: LiveOrder; onOpen: () => void; right: Re
   );
 }
 
-function CourierRow({ c, busy }: { c: LiveCourier; busy?: boolean }) {
+const quietText = (m: number | null) => (m == null ? "ما بيّن منو شي" : m < 60 ? `ما بيّن من ${m} د` : `ما بيّن من ${Math.floor(m / 60)} س`);
+
+function CourierRow({ c, kind }: { c: LiveCourier; kind: "free" | "busy" | "quiet" }) {
+  const dot = kind === "free" ? "bg-green-500" : kind === "busy" ? "bg-sky-500" : "bg-gray-400";
+  const status = kind === "free" ? "فاضي" : kind === "busy" ? `معو ${c.activeOrders} طلب` : quietText(c.quietMinutes);
   return (
     <div className="flex items-center gap-3 border-b border-border/60 py-2 last:border-0">
-      <span className={`h-2 w-2 rounded-full ${busy ? "bg-amber-500" : "bg-green-500"}`} />
+      <span className={`h-2 w-2 flex-shrink-0 rounded-full ${dot}`} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] font-bold">{c.name}</div>
-        <div className="text-xs text-muted-foreground">{busy ? `معو ${c.activeOrders} طلب` : "فاضي"} · وصّل اليوم {c.todayDeliveries}</div>
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-[15px] font-bold">{c.name}</span>
+          {c.missedOffers >= 3 && <span className="whitespace-nowrap rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700">ما عم يرد · {c.missedOffers}</span>}
+          {c.asked && <span className="whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">انسأل «لسا شغّال؟»</span>}
+        </div>
+        <div className="text-xs text-muted-foreground">{status} · وصّل اليوم {c.todayDeliveries}</div>
       </div>
       <CallLink phone={c.phone} variant="round" label={`اتصل بـ${c.name}`} />
     </div>
@@ -171,15 +179,22 @@ export default function LiveOps() {
               <div className={`${card} p-4`}>
                 <h2 className="mb-1 text-base font-extrabold">المناديب الفاضيين · {data.freeCouriers.length}</h2>
                 {data.freeCouriers.length === 0 && <div className="py-2 text-sm text-muted-foreground">ما في مندوب فاضي هلق</div>}
-                {data.freeCouriers.map((c) => <CourierRow key={c.id} c={c} />)}
+                {data.freeCouriers.map((c) => <CourierRow key={c.id} c={c} kind="free" />)}
               </div>
               {data.busyCouriers.length > 0 && (
                 <div className={`${card} p-4`}>
                   <h2 className="mb-1 text-base font-extrabold">معهن طلبات · {data.busyCouriers.length}</h2>
-                  {data.busyCouriers.map((c) => <CourierRow key={c.id} c={c} busy />)}
+                  {data.busyCouriers.map((c) => <CourierRow key={c.id} c={c} kind="busy" />)}
                 </div>
               )}
-              <p className="px-1 text-xs text-muted-foreground">منحسب المندوب متصل إذا تلفونو بعت موقعو بآخر ١٠ دقايق.</p>
+              {data.quietCouriers.length > 0 && (
+                <div className={`${card} p-4`}>
+                  <h2 className="text-base font-extrabold">متصلين بس ما بيّن منهن · {data.quietCouriers.length}</h2>
+                  <p className="mb-1 text-xs text-muted-foreground">زرّهن شغّال بس التطبيق مسكّر. يمكن التلفون بجيبتهن، ويمكن ناسيين الزر.</p>
+                  {data.quietCouriers.map((c) => <CourierRow key={c.id} c={c} kind="quiet" />)}
+                </div>
+              )}
+              <p className="px-1 text-xs text-muted-foreground">«فاضي» يعني تطبيقو حكى معنا بآخر ١٠ دقايق. يلي ساكت ٣٠ دقيقة بيوصلو «لسا شغّال؟»، وإذا ما رد خلال ١٠ دقايق بينطفى زرّو.</p>
             </aside>
           </div>
         </>

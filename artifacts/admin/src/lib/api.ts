@@ -645,11 +645,20 @@ export type LiveOrder = {
   prepStartedAt: string | null; adminOrderedAt: string | null; customerName: string | null; customerPhone: string | null;
   status: string; courierId: string | null; courierName: string | null; courierPhone: string | null; statusSince: string;
 };
-export type LiveCourier = { id: string; name: string; phone: string; activeOrders: number; todayDeliveries: number; locationAgeMinutes: number | null };
+export type LiveCourier = {
+  id: string; name: string; phone: string; activeOrders: number; todayDeliveries: number;
+  /** Minutes since the app last talked to us; null = never. */
+  quietMinutes: number | null;
+  /** «لسا شغّال؟» sent, not answered yet. */
+  asked: boolean;
+  /** New-order pushes since we last heard from them. */
+  missedOffers: number;
+};
+export type PresenceCheck = { enabled: boolean; askAfterMinutes: number; answerWithinMinutes: number };
 export type OpsLive = {
   needsCall: LiveOrder[]; searching: LiveOrder[]; moving: LiveOrder[];
-  freeCouriers: LiveCourier[]; busyCouriers: LiveCourier[];
-  counts: { needsCall: number; searching: number; moving: number; freeCouriers: number; onlineCouriers: number };
+  freeCouriers: LiveCourier[]; busyCouriers: LiveCourier[]; quietCouriers: LiveCourier[];
+  counts: { needsCall: number; searching: number; moving: number; freeCouriers: number; onlineCouriers: number; quietCouriers: number };
   alertMinutes: number;
 };
 export type OrderDetail = LiveOrder & {
@@ -1208,6 +1217,9 @@ export const api = {
   getBackupStatus: () => apiFetch<BackupStatus>("/admin/backups/status"),
   getToday: () => apiFetch<TodayPulse>("/admin/today"),
   getOpsLive: () => apiFetch<OpsLive>("/admin/ops/live"),
+  getPresenceCheck: () => apiFetch<PresenceCheck>("/admin/ops/presence-check"),
+  setPresenceCheck: (enabled: boolean) =>
+    apiFetch<PresenceCheck>("/admin/ops/presence-check", { method: "PUT", body: JSON.stringify({ enabled }) }),
   getOrderDetail: (id: string) => apiFetch<OrderDetail>(`/admin/ops/orders/${encodeURIComponent(id)}`),
   getOwnerStatus: () => apiFetch<{ configured: boolean }>("/admin/owner/status"),
   setupOwnerPassword: (password: string) =>

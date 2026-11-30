@@ -3,9 +3,8 @@
 // looking for a courier, then orders on the move, and the couriers free now.
 
 import { pool } from "@workspace/db";
+import { FRESH_MINUTES, LAST_HEARD_SQL } from "./courierPresence";
 
-/** A courier whose phone has not reported a location for this long is not really online. */
-export const COURIER_FRESH_MINUTES = 10;
 
 export interface LiveOrder {
   id: string;
@@ -37,16 +36,24 @@ export interface LiveCourier {
   phone: string;
   activeOrders: number;
   todayDeliveries: number;
-  locationAgeMinutes: number | null;
+  /** Minutes since the app last talked to us (polling, a location ping, switching on). */
+  quietMinutes: number | null;
+  /** «لسا شغّال؟» was sent and not answered yet. */
+  asked: boolean;
+  /** New-order pushes sent since we last heard from them: 3+ means not answering. */
+  missedOffers: number;
 }
 
 export interface OpsLive {
   needsCall: LiveOrder[];
   searching: LiveOrder[];
   moving: LiveOrder[];
+  /** On, no order, heard from in the last few minutes: surely there. */
   freeCouriers: LiveCourier[];
   busyCouriers: LiveCourier[];
-  counts: { needsCall: number; searching: number; moving: number; freeCouriers: number; onlineCouriers: number };
+  /** Switched on but quiet: maybe there, maybe forgot. */
+  quietCouriers: LiveCourier[];
+  counts: { needsCall: number; searching: number; moving: number; freeCouriers: number; onlineCouriers: number; quietCouriers: number };
   alertMinutes: number;
 }
 
@@ -76,6 +83,22 @@ export function splitLive(orders: LiveOrder[], alertMinutes: number): Pick<OpsLi
   return { needsCall: call, searching, moving };
 }
 
+/**
+ * A courier with an order is working whatever the clock says. A free one counts
+ * as surely there only if the app talked to us in the last few minutes; the
+ * rest are «quiet»: switched on, maybe in a pocket, maybe forgotten.
+ */
+export function splitCouriers(all: LiveCourier[]): { free: LiveCourier[]; busy: LiveCourier[]; quiet: LiveCourier[] } {
+  const busy = all.filter((c) => c.activeOrders > 0);
+  const idle = all.filter((c) => c.activeOrders === 0);
+  const fresh = (c: LiveCourier) => c.quietMinutes != null && c.quietMinutes <= FRESH_MINUTES;
+  return {
+    busy,
+    free: idle.filter(fresh),
+    quiet: idle.filter((c) => !fresh(c)).sort((a, b) => (b.quietMinutes ?? 1e9) - (a.quietMinutes ?? 1e9)),
+  };
+}
+
 const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string).toISOString());
 const str = (v: unknown): string | null => (v == null || v === "" ? null : String(v));
 
@@ -99,10 +122,11 @@ export async function getOpsLive(alertMinutes: number): Promise<OpsLive> {
              (SELECT COUNT(*) FROM orders a WHERE a.courier_id = u.id AND a.status IN ('accepted','picked_up','on_way'))::int AS active,
              (SELECT COUNT(*) FROM orders d WHERE d.courier_id = u.id AND d.status = 'delivered'
                 AND d.updated_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Damascus') AT TIME ZONE 'Asia/Damascus')::int AS today,
-             EXTRACT(EPOCH FROM (NOW() - u.courier_location_updated_at)) / 60.0 AS loc_age
+             EXTRACT(EPOCH FROM (NOW() - ${LAST_HEARD_SQL})) / 60.0 AS quiet,
+             EXISTS (SELECT 1 FROM courier_presence_checks c WHERE c.courier_id = u.id) AS asked,
+             (SELECT COUNT(*) FROM courier_order_offers f WHERE f.courier_id = u.id AND f.offered_at > ${LAST_HEARD_SQL})::int AS missed
       FROM users u
       WHERE u.role = 'courier' AND u.is_online = true AND u.is_blocked = false
-        AND u.courier_location_updated_at > NOW() - make_interval(mins => ${COURIER_FRESH_MINUTES})
       ORDER BY u.name`),
   ]);
 
@@ -138,21 +162,25 @@ export async function getOpsLive(alertMinutes: number): Promise<OpsLive> {
     phone: String(r["phone"]),
     activeOrders: Number(r["active"] ?? 0),
     todayDeliveries: Number(r["today"] ?? 0),
-    locationAgeMinutes: r["loc_age"] == null ? null : Math.round(Number(r["loc_age"])),
+    // Never heard from at all comes back as decades: show it as unknown.
+    quietMinutes: r["quiet"] == null || Number(r["quiet"]) > 60 * 24 * 365 ? null : Math.max(0, Math.floor(Number(r["quiet"]))),
+    asked: Boolean(r["asked"]),
+    missedOffers: Number(r["missed"] ?? 0),
   }));
-  const freeCouriers = all.filter((c) => c.activeOrders === 0);
-  const busyCouriers = all.filter((c) => c.activeOrders > 0);
+  const { free: freeCouriers, busy: busyCouriers, quiet: quietCouriers } = splitCouriers(all);
   const lists = splitLive(live, alertMinutes);
   return {
     ...lists,
     freeCouriers,
     busyCouriers,
+    quietCouriers,
     counts: {
       needsCall: lists.needsCall.length,
       searching: lists.searching.length,
       moving: lists.moving.length,
       freeCouriers: freeCouriers.length,
       onlineCouriers: all.length,
+      quietCouriers: quietCouriers.length,
     },
     alertMinutes,
   };

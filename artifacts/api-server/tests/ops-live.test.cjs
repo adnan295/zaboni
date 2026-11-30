@@ -8,7 +8,7 @@ const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../src/lib/o
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const m = { exports: {} };
-new Function("module", "exports", "require", js)(m, m.exports, (n) => (n === "@workspace/db" ? { pool: {} } : require(n)));
+new Function("module", "exports", "require", js)(m, m.exports, (n) => (n === "@workspace/db" ? { pool: {} } : n === "./courierPresence" ? { FRESH_MINUTES: 10, LAST_HEARD_SQL: "" } : require(n)));
 const { needsCall, splitLive } = m.exports;
 
 const order = (o) => ({

@@ -2,6 +2,7 @@ import DirectDownloadCard from "@/components/DirectDownloadCard";
 import CourierDirectionsCard from "@/components/CourierDirectionsCard";
 import { AutoPrepSwitch } from "@/components/PrepAlerts";
 import { WaitSettingsCard } from "@/components/SearchWaitPanel";
+import PresenceCheckCard from "@/components/PresenceCheckCard";
 import AppVersionCard from "@/components/AppVersionCard";
 import OtaUpdatesCard from "@/components/OtaUpdatesCard";
 import MetaAdsCard from "@/components/MetaAdsCard";
@@ -292,6 +293,7 @@ export default function Settings() {
       {tab === "ops" && (<>
       <AutoPrepSwitch />
       <WaitSettingsCard />
+      <PresenceCheckCard />
       <CourierDirectionsCard />
       </>)}
 

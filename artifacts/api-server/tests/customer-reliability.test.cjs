@@ -59,6 +59,7 @@ function load(file, dbState = database(), overrides = {}, expose = '', globals =
     '../lib/orderDispatch': { dispatchOrderNow: asyncNoop },
     '../lib/searchWatch': { maybeIssueApologyPromo: asyncNoop },
     '../lib/courierActivity': { recordAvailability: async () => {}, touchOnlineSession: async () => {}, recordOffers: async () => {} },
+    '../lib/courierPresence': { markCourierActive: noop },
     '../lib/courierDirections': { sendCourierDirections: async () => false },
     '../lib/callBridge': { publicLineNumber: () => null, maskCourierPhone: (o) => o },
     '../lib/appVersion': { requireCurrentApp: () => (_req, _res, next) => next(), UPDATE_MESSAGE: '', COURIER_UPDATE_MESSAGE: '', APP_VERSION_HEADER: 'x-zaboni-app', versionFromHeader: () => null, getMinApp: async () => ({ enabled: false, version: '1.0.0' }) },

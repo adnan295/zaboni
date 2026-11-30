@@ -1,3 +1,4 @@
+import { markCourierActive } from "../lib/courierPresence";
 import { APP_VERSION_HEADER, COURIER_UPDATE_MESSAGE, isOldAppUser, OLD_APP_ACCEPT_PUSH, requireCurrentApp, versionFromHeader } from "../lib/appVersion";
 
 // Courier apps from before 1.0.23 do not know «طلبناه من المطعم»: they get it written
@@ -52,6 +53,8 @@ async function requireCourier(req: Request, res: Response, next: NextFunction): 
     res.status(403).json({ error: "Only couriers can access this endpoint" });
     return;
   }
+  // Any courier request means the app is open: the answer to «لسا شغّال؟».
+  markCourierActive(userId);
   next();
 }
 
