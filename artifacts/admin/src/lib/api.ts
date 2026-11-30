@@ -1179,6 +1179,8 @@ export const api = {
     apiFetch<SlaAlert[]>(`/admin/sla-alerts?minAge=${minAge}`),
   markOrderedFromRestaurant: (orderId: string) =>
     apiFetch<{ ok: boolean; orderedAt: string }>(`/admin/orders/${encodeURIComponent(orderId)}/ordered-from-restaurant`, { method: "POST" }),
+  unmarkOrderedFromRestaurant: (orderId: string) =>
+    apiFetch<{ ok: true }>(`/admin/orders/${orderId}/ordered-from-restaurant/undo`, { method: "POST" }),
   getDirectoryPlaces: () => apiFetch<DirectoryPlace[]>("/admin/directory/places"),
   saveDirectoryPlaces: (places: DirectoryPlaceInput[]) =>
     apiFetch<{ saved: number; rejected: { index: number; reason: string; restaurant?: string }[] }>("/admin/directory/places", { method: "POST", body: JSON.stringify(places) }),
@@ -1401,6 +1403,10 @@ export type CourierOption = {
   distanceKm: number | null;
   activeOrders: number;
   canTake: boolean;
+  /** Minutes since the app last talked to us; null = never. */
+  quietMinutes?: number | null;
+  /** Has an order, or the app talked to us in the last 10 minutes. */
+  surelyThere?: boolean;
 };
 
 export type ChurnUser = {

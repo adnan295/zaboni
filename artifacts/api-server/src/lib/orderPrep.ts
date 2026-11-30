@@ -233,15 +233,37 @@ export class PrepError extends Error {
 export async function markOrderedByAdmin(orderId: string, by: string, now = new Date()): Promise<{ orderedAt: Date }> {
   const { rows } = await pool.query(
     `UPDATE orders SET admin_ordered_at = COALESCE(admin_ordered_at, $2), admin_ordered_by = COALESCE(admin_ordered_by, $3)
-     WHERE id = $1 AND status = 'searching' AND courier_id = ''
+     WHERE id = $1 AND status = 'searching' AND courier_id = '' AND order_type = 'restaurant'
      RETURNING admin_ordered_at`,
     [orderId, now, by],
   );
   if (rows[0]) return { orderedAt: new Date(rows[0].admin_ordered_at) };
-  const { rows: cur } = await pool.query(`SELECT status, courier_name FROM orders WHERE id = $1`, [orderId]);
+  const { rows: cur } = await pool.query(`SELECT status, courier_name, order_type FROM orders WHERE id = $1`, [orderId]);
   if (!cur[0]) throw new PrepError(404, "order_not_found", "الطلب مو موجود");
   if (cur[0].status === "cancelled") throw new PrepError(409, "cancelled", "الطلب انلغى");
+  // Errands and directory places: the courier orders and pays at the shop himself.
+  if (cur[0].order_type !== "restaurant") throw new PrepError(409, "not_restaurant", "الطلب الحر وطلبات الدليل المندوب بيطلبها من المحل بنفسو");
   throw new PrepError(409, "courier_took_it", `قبلو ${cur[0].courier_name || "مندوب"}، هو بيتواصل مع المطعم`);
+}
+
+/**
+ * «ما زبط مع المطعم»: the admin pressed «طلبناه» but the restaurant did not
+ * answer or refused. Clears it so the courier who takes the order calls the
+ * restaurant himself. Only while nobody has the order yet.
+ */
+export async function unmarkOrderedByAdmin(orderId: string): Promise<void> {
+  const { rows } = await pool.query(
+    `UPDATE orders SET admin_ordered_at = NULL, admin_ordered_by = NULL
+     WHERE id = $1 AND status = 'searching' AND courier_id = '' AND admin_ordered_at IS NOT NULL
+     RETURNING id`,
+    [orderId],
+  );
+  if (rows[0]) return;
+  const { rows: cur } = await pool.query(`SELECT status, courier_name, admin_ordered_at FROM orders WHERE id = $1`, [orderId]);
+  if (!cur[0]) throw new PrepError(404, "order_not_found", "الطلب مو موجود");
+  if (cur[0].status === "cancelled") throw new PrepError(409, "cancelled", "الطلب انلغى");
+  if (cur[0].status !== "searching") throw new PrepError(409, "courier_took_it", `قبلو ${cur[0].courier_name || "مندوب"}، والمطعم مطلوب منا`);
+  throw new PrepError(409, "not_ordered", "ما كان مكبوس «طلبناه»");
 }
 
 /** Admin WhatsApp alert text. */

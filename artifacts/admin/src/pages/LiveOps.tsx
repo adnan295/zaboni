@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Map as MapIcon } from "lucide-react";
 import { api, type LiveCourier, type LiveOrder } from "@/lib/api";
 import OrderDrawer from "@/components/ops/OrderDrawer";
-import { AssignButton, CallLink, OrderedButton, STATUS_LABEL, money, since } from "@/components/ops/shared";
+import { AssignButton, CallLink, OrderAndCallButton, OrderedButton, STATUS_LABEL, UndoOrderedButton, money, since } from "@/components/ops/shared";
 
 // «التشغيل المباشر»: the dispatcher's home. What needs a hand right now comes
 // first, and every action on an order sits on that order's card.
@@ -37,7 +37,8 @@ function PrepChip() {
   );
 }
 
-function CallCard({ o, onOpen }: { o: LiveOrder; onOpen: () => void }) {
+function CallCard({ o, onOpen, noFreeCourier }: { o: LiveOrder; onOpen: () => void; noFreeCourier: boolean }) {
+  const errand = o.orderType !== "restaurant";
   const late = o.ageMinutes >= 5;
   return (
     <article className={`${card} space-y-3 border-2 p-4 ${late ? "border-red-400" : "border-red-200"}`}>
@@ -56,12 +57,39 @@ function CallCard({ o, onOpen }: { o: LiveOrder; onOpen: () => void }) {
         <div className="line-clamp-3 whitespace-pre-line">{o.orderText}</div>
         {o.restaurantNote && <div><b className="text-amber-700">ملاحظة للمطعم:</b> {o.restaurantNote}</div>}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {o.restaurantPhone
-          ? <CallLink phone={o.restaurantPhone} label="اتصل بالمطعم" />
-          : <div className="flex h-11 items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">ما في رقم للمطعم</div>}
-        <OrderedButton orderId={o.id} />
+      {errand ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex h-11 items-center justify-center rounded-xl bg-muted px-3 text-center text-sm text-muted-foreground">طلب حر: المندوب بيطلبو من المحل بنفسو</div>
+          <AssignButton orderId={o.id} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {o.restaurantPhone
+            ? <OrderAndCallButton orderId={o.id} phone={o.restaurantPhone} noFreeCourier={noFreeCourier} />
+            : <OrderedButton orderId={o.id} noFreeCourier={noFreeCourier} />}
+          <AssignButton orderId={o.id} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** Ordered from the restaurant, still no courier: hand it over, or undo if the restaurant did not take it. */
+function OrderedCard({ o, onOpen }: { o: LiveOrder; onOpen: () => void }) {
+  return (
+    <article className={`${card} space-y-3 border-2 border-green-200 p-4`}>
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-right">
+          <div className="text-lg font-extrabold hover:underline">{o.restaurantName || "طلب"}</div>
+          <div className="truncate text-[13px] text-muted-foreground">#{o.id.slice(-6)}{o.address ? ` · ${o.address}` : ""}</div>
+        </button>
+        <span className="whitespace-nowrap rounded-full bg-green-50 px-2.5 py-1 text-xs font-extrabold text-green-800">
+          طلبناه {o.adminOrderedAt ? since(o.adminOrderedAt) : ""} · بلا مندوب
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_1fr]">
         <AssignButton orderId={o.id} />
+        <UndoOrderedButton orderId={o.id} />
       </div>
     </article>
   );
@@ -140,16 +168,23 @@ export default function LiveOps() {
                 <h2 className="text-lg font-extrabold">بدها اتصال بالمطعم</h2>
                 {data.needsCall.length === 0
                   ? <div className={`${card} p-5 text-sm text-muted-foreground`}>ما في طلب ناطر اتصال هلق</div>
-                  : data.needsCall.map((o) => <CallCard key={o.id} o={o} onOpen={() => setOpenId(o.id)} />)}
+                  : data.needsCall.map((o) => <CallCard key={o.id} o={o} onOpen={() => setOpenId(o.id)} noFreeCourier={data.counts.freeCouriers === 0} />)}
               </section>
 
-              {data.searching.length > 0 && (
+              {data.searching.some((o) => o.adminOrderedAt) && (
+                <section className="space-y-3">
+                  <h2 className="text-lg font-extrabold">طلبناها وبدها مندوب</h2>
+                  {data.searching.filter((o) => o.adminOrderedAt).map((o) => <OrderedCard key={o.id} o={o} onOpen={() => setOpenId(o.id)} />)}
+                </section>
+              )}
+
+              {data.searching.some((o) => !o.adminOrderedAt) && (
                 <section className="space-y-2">
                   <h2 className="text-lg font-extrabold">عم يدوّر على مندوب</h2>
-                  {data.searching.map((o) => (
+                  {data.searching.filter((o) => !o.adminOrderedAt).map((o) => (
                     <Row key={o.id} o={o} onOpen={() => setOpenId(o.id)} right={
                       <span className="whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
-                        {o.adminOrderedAt ? "طلبناه · " : ""}{since(o.createdAt)}
+                        {since(o.createdAt)}
                       </span>
                     } />
                   ))}

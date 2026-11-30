@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { api, type OrderDetail } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { AssignButton, CallLink, OrderedButton, STATUS_LABEL, money, since, useRefreshLive } from "./shared";
+import { AssignButton, CallLink, OrderAndCallButton, OrderedButton, STATUS_LABEL, UndoOrderedButton, money, since, useRefreshLive } from "./shared";
 
 // «تفاصيل الطلب»: slides in from the side over the live board. Everyone's phone
 // one tap away, what happened step by step, and the actions at the bottom.
@@ -104,7 +104,11 @@ function Details({ o }: { o: OrderDetail }) {
     <div className="space-y-5">
       <section className="space-y-2">
         <h3 className="text-sm font-bold text-muted-foreground">الأشخاص</h3>
-        <Person role="المطعم" name={o.restaurantName || o.placeName || "طلب حر"} phone={o.restaurantPhone} sub={o.restaurantPhone ? null : "ما في رقم"} tone="bg-red-100 text-red-700" />
+        {/* Nobody has it yet and nobody ordered it: the restaurant is called only through
+            «اطلبو من المطعم» below, which presses «طلبناه» first. */}
+        {o.status === "searching" && o.orderType === "restaurant" && !o.adminOrderedAt
+          ? <Person role="المطعم" name={o.restaurantName || "مطعم"} phone={null} sub="اتصل من زر «اطلبو من المطعم» تحت" tone="bg-red-100 text-red-700" />
+          : <Person role={o.orderType === "restaurant" ? "المطعم" : "المحل"} name={o.restaurantName || o.placeName || "طلب حر"} phone={o.restaurantPhone} sub={o.restaurantPhone ? null : "ما في رقم"} tone="bg-red-100 text-red-700" />}
         <Person role="الزبون" name={o.customerName || "زبون"} phone={o.customerPhone} tone="bg-sky-100 text-sky-700" />
         <Person role="المندوب" name={o.courierName || "لسا ما في"} phone={o.courierPhone} tone="bg-gray-100 text-gray-600" />
       </section>
@@ -164,6 +168,8 @@ function Chat({ orderId }: { orderId: string }) {
 
 function Actions({ o, onDone }: { o: OrderDetail; onDone: () => void }) {
   const { toast } = useToast();
+  const live = useQuery({ queryKey: ["admin", "ops", "live"], queryFn: api.getOpsLive, refetchInterval: 10_000 });
+  const noFreeCourier = live.data ? live.data.counts.freeCouriers === 0 : false;
   const refresh = useRefreshLive();
   const [confirm, setConfirm] = useState(false);
   const cancel = useMutation({
@@ -177,9 +183,13 @@ function Actions({ o, onDone }: { o: OrderDetail; onDone: () => void }) {
     <footer className="space-y-2 border-t px-5 pb-5 pt-3">
       {o.status === "searching" && (
         <div className="grid grid-cols-2 gap-2">
-          {o.adminOrderedAt
-            ? <div className="flex h-11 items-center justify-center rounded-xl bg-green-50 text-sm font-extrabold text-green-800">✓ طلبناه من المطعم</div>
-            : <OrderedButton orderId={o.id} />}
+          {o.orderType !== "restaurant"
+            ? <div className="flex h-11 items-center justify-center rounded-xl bg-muted px-2 text-center text-xs text-muted-foreground">المندوب بيطلبو من المحل بنفسو</div>
+            : o.adminOrderedAt
+              ? <UndoOrderedButton orderId={o.id} />
+              : o.restaurantPhone
+                ? <OrderAndCallButton orderId={o.id} phone={o.restaurantPhone} noFreeCourier={noFreeCourier} />
+                : <OrderedButton orderId={o.id} noFreeCourier={noFreeCourier} />}
           <AssignButton orderId={o.id} />
         </div>
       )}

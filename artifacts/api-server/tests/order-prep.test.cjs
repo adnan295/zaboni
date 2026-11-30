@@ -93,6 +93,29 @@ test("«طلبناه من المطعم» while nobody has it; pressing twice kee
   await pg.close();
 });
 
+test("«طلبناه» is for restaurants only: errands and directory places are the courier's to order", async () => {
+  const { pg, lib, order } = await setup();
+  await order("e1", { type: "errand" });
+  await assert.rejects(lib.markOrderedByAdmin("e1", "admin"), (e) => e.code === "not_restaurant");
+  const { rows } = await pg.query(`SELECT admin_ordered_at FROM orders WHERE id = 'e1'`);
+  assert.equal(rows[0].admin_ordered_at, null);
+  await pg.close();
+});
+
+test("«ما زبط مع المطعم» undoes «طلبناه» while nobody has the order, not after", async () => {
+  const { pg, lib, order } = await setup();
+  await order("o1");
+  await lib.markOrderedByAdmin("o1", "admin", at(70));
+  await lib.unmarkOrderedByAdmin("o1");
+  const { rows } = await pg.query(`SELECT admin_ordered_at FROM orders WHERE id = 'o1'`);
+  assert.equal(rows[0].admin_ordered_at, null, "the courier calls the restaurant again");
+  await assert.rejects(lib.unmarkOrderedByAdmin("o1"), (e) => e.code === "not_ordered");
+  await lib.markOrderedByAdmin("o1", "admin", at(80));
+  await pg.query(`UPDATE orders SET status = 'accepted', courier_id = 'c1', courier_name = 'هاشم' WHERE id = 'o1'`);
+  await assert.rejects(lib.unmarkOrderedByAdmin("o1"), (e) => e.code === "courier_took_it");
+  await pg.close();
+});
+
 test("admin hours: on all day by default, a window (also across midnight), and off", () => {
   const { autoPrepActive, parseAutoPrep, validAutoPrep } = load({ "@workspace/db": { pool: {} } });
   const homs = (h, m = 0) => new Date(Date.UTC(2026, 10, 26, h - 3, m)); // Homs is UTC+3

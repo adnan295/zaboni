@@ -4,6 +4,7 @@ import { notificationLogsTable } from "@workspace/db";
 import { getLegacyNudge, legacyNudgeSentRecently, nudgeLegacyCustomer, saveLegacyNudge } from "../lib/legacyNudge";
 // Admin side of «عم يتحضّر» (lib/orderPrep.ts):
 //   POST /admin/orders/:id/ordered-from-restaurant   «طلبناه من المطعم»
+//   POST /admin/orders/:id/ordered-from-restaurant/undo  «ما زبط مع المطعم»
 //   GET  /admin/orders/:id/courier-options          nearest couriers to the restaurant
 //   POST /admin/orders/:id/assign { courierId }      hand the order to a courier
 //   GET/PUT /admin/order-prep/settings              on/off and the admin's hours
@@ -12,12 +13,13 @@ import { z } from "zod";
 import { db, ordersTable, usersTable, orderStatusHistoryTable, orderRatingsTable, restaurantsTable, pool } from "@workspace/db";
 import { and, avg, eq, gt, notInArray } from "drizzle-orm";
 import { requireAdmin } from "../middleware/adminAuth";
-import { autoPrepActive, getAutoPrep, markOrderedByAdmin, PrepError, saveAutoPrep, validAutoPrep } from "../lib/orderPrep";
+import { autoPrepActive, getAutoPrep, markOrderedByAdmin, PrepError, saveAutoPrep, unmarkOrderedByAdmin, validAutoPrep } from "../lib/orderPrep";
 import { haversineKm } from "../lib/deliveryZones";
 import { notifyCouriersOrderTaken, notifyOrderUpdate, sendOrderPush } from "../orders/server";
 import { sendCourierDirections } from "../lib/courierDirections";
 import { recordPromisedEta } from "../lib/deliveryEstimates";
 import { logger } from "../lib/logger";
+import { FRESH_MINUTES, LAST_HEARD_SQL } from "../lib/courierPresence";
 
 const router: IRouter = Router();
 
@@ -124,7 +126,23 @@ router.post("/admin/orders/:id/ordered-from-restaurant", requireAdmin, async (re
   }
 });
 
+// «ما زبط مع المطعم»: undo «طلبناه» so the courier calls the restaurant himself.
+router.post("/admin/orders/:id/ordered-from-restaurant/undo", requireAdmin, async (req, res) => {
+  try {
+    await unmarkOrderedByAdmin(String(req.params.id));
+    res.json({ ok: true });
+  } catch (err) {
+    if (err instanceof PrepError) {
+      res.status(err.status).json({ error: err.code, message: err.message });
+      return;
+    }
+    throw err;
+  }
+});
+
 const MAX_ACTIVE_ORDERS = 2;
+/** Free and surely there first, then free but quiet, then busy. */
+const rank = (o: { canTake: boolean; surelyThere: boolean }) => (o.canTake ? (o.surelyThere ? 0 : 1) : 2);
 
 router.get("/admin/orders/:id/courier-options", requireAdmin, async (req, res) => {
   const id = String(req.params.id);
@@ -140,7 +158,8 @@ router.get("/admin/orders/:id/courier-options", requireAdmin, async (req, res) =
   const { rows } = await pool.query(
     `SELECT u.id, u.name, u.phone, u.is_online, u.courier_lat, u.courier_lon, u.courier_location_updated_at,
             COUNT(a.id) FILTER (WHERE a.id IS NOT NULL)::int AS active,
-            COUNT(a.id) FILTER (WHERE a.status = 'accepted')::int AS not_picked
+            COUNT(a.id) FILTER (WHERE a.status = 'accepted')::int AS not_picked,
+            EXTRACT(EPOCH FROM (NOW() - ${LAST_HEARD_SQL})) / 60.0 AS quiet
      FROM users u
      LEFT JOIN orders a ON a.courier_id = u.id AND a.status IN ('accepted', 'picked_up', 'on_way')
      WHERE u.role = 'courier' AND COALESCE(u.is_blocked, FALSE) = FALSE AND u.is_online = TRUE
@@ -151,14 +170,18 @@ router.get("/admin/orders/:id/courier-options", requireAdmin, async (req, res) =
       ? haversineKm(Number(c.courier_lat), Number(c.courier_lon), Number(o.lat), Number(o.lon))
       : null;
     const busy = Number(c.active) >= MAX_ACTIVE_ORDERS || Number(c.not_picked) > 0;
+    const quiet = c.quiet == null || Number(c.quiet) > 60 * 24 * 365 ? null : Math.max(0, Math.floor(Number(c.quiet)));
     return {
       id: String(c.id),
       name: String(c.name || "مندوب"),
       distanceKm: km == null ? null : Math.round(km * 10) / 10,
       activeOrders: Number(c.active),
       canTake: !busy,
+      // Free but the app has been quiet: maybe in a pocket, maybe forgot the switch.
+      quietMinutes: quiet,
+      surelyThere: Number(c.active) > 0 || (quiet != null && quiet <= FRESH_MINUTES),
     };
-  }).sort((a, b) => (a.canTake === b.canTake ? (a.distanceKm ?? 999) - (b.distanceKm ?? 999) : a.canTake ? -1 : 1));
+  }).sort((a, b) => rank(a) - rank(b) || (a.distanceKm ?? 999) - (b.distanceKm ?? 999));
   res.json({ options: options.slice(0, 12) });
 });
 

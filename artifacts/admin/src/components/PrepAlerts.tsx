@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { OrderAndCallButton } from "@/components/ops/shared";
 
 /**
  * «عم يتحضّر» with no courier (api-server lib/orderPrep): the customer was told
@@ -156,16 +157,14 @@ function PrepRow({ alert }: { alert: SlaAlert }) {
         <div className="flex-1 min-w-[180px]">
           <div className="text-sm font-semibold">١. اطلب الطلب من المطعم</div>
           <div className="text-xs text-muted-foreground">
-            {alert.restaurantPhone ? `رقم المطعم: ${alert.restaurantPhone}` : "ما في رقم للمطعم"} · بعد ما تكبس، المندوب ما بيقدر يتصل بالمطعم
+            {alert.restaurantPhone ? `رقم المطعم: ${alert.restaurantPhone}` : "ما في رقم للمطعم"} · زر الاتصال بيكبس «طلبناه» أول، فالمندوب ما بيتصل بالمطعم كمان
           </div>
         </div>
-        {alert.restaurantPhone && (
-          <a href={`tel:${alert.restaurantPhone}`}>
-            <Button variant="outline" size="sm">📞 اتصل</Button>
-          </a>
-        )}
         {alert.adminOrderedAt ? (
           <span className="text-sm font-bold text-green-700">✓ طلبناه من المطعم</span>
+        ) : alert.restaurantPhone ? (
+          // Calling presses «طلبناه» first, so a courier never calls the same restaurant too.
+          <OrderAndCallButton orderId={alert.id} phone={alert.restaurantPhone} className="h-9 text-sm" />
         ) : (
           <Button size="sm" className="bg-green-700 hover:bg-green-800" disabled={ordered.isPending} onClick={() => ordered.mutate()}>
             ✓ طلبناه من المطعم
