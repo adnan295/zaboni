@@ -6,8 +6,8 @@
 // the app talking to us (it polls for new orders every few seconds while open,
 // and every location ping counts too).
 //
-// So: a courier who is on, has no order, and has not been heard from for 30
-// minutes gets a push «لسا شغّال؟». Opening the app answers it. No answer in
+// So: a courier who is on, has no order, and has not been heard from for 3
+// hours gets a push «لسا شغّال؟». Opening the app answers it. No answer in
 // 10 minutes and we switch them off, and tell them so.
 
 import { pool } from "@workspace/db";
@@ -17,7 +17,7 @@ import { logger } from "./logger";
 
 export const PRESENCE_SETTING_KEY = "courier_presence_check";
 /** Quiet this long with no order → we ask. */
-export const ASK_AFTER_MINUTES = 30;
+export const ASK_AFTER_MINUTES = 180;
 /** No answer this long after asking → switched off. */
 export const ANSWER_WITHIN_MINUTES = 10;
 /** Heard from within this long → shown as surely there on the live board. */

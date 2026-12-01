@@ -41,13 +41,14 @@ async function setup() {
 
 const online = async (pg) => (await pg.query(`SELECT id FROM users WHERE is_online ORDER BY id`)).rows.map((r) => r.id);
 
-test("only free couriers quiet for 30 minutes are asked, once", async () => {
+test("only free couriers quiet for 3 hours are asked, once", async () => {
   const { pg, P, pushes } = await setup();
   await pg.exec(`INSERT INTO users VALUES
     ('fresh','a','1','courier',true,false,now() - interval '5 min'),
-    ('quiet','b','2','courier',true,false,now() - interval '2 hour'),
-    ('busy','c','3','courier',true,false,now() - interval '2 hour'),
-    ('off','d','4','courier',false,false,now() - interval '2 hour');
+    ('recent','e','5','courier',true,false,now() - interval '2 hour'),
+    ('quiet','b','2','courier',true,false,now() - interval '4 hour'),
+    ('busy','c','3','courier',true,false,now() - interval '4 hour'),
+    ('off','d','4','courier',false,false,now() - interval '4 hour');
     INSERT INTO orders VALUES ('o1','picked_up','busy');`);
   assert.deepEqual((await P.runPresenceCheck()).asked, ["quiet"]);
   assert.deepEqual(pushes, [{ title: P.ASK_TITLE, ids: ["quiet"] }]);
@@ -58,8 +59,8 @@ test("opening the app answers; silence for 10 minutes switches the courier off",
   const { pg, P, pushes, offline } = await setup();
   P.resetPresenceMarks();
   await pg.exec(`INSERT INTO users VALUES
-    ('answers','a','1','courier',true,false,now() - interval '2 hour'),
-    ('silent','b','2','courier',true,false,now() - interval '2 hour');`);
+    ('answers','a','1','courier',true,false,now() - interval '4 hour'),
+    ('silent','b','2','courier',true,false,now() - interval '4 hour');`);
   await P.runPresenceCheck();
   P.markCourierActive("answers");
   await new Promise((r) => setTimeout(r, 30));
@@ -73,7 +74,7 @@ test("opening the app answers; silence for 10 minutes switches the courier off",
 
 test("switching the check off stops it", async () => {
   const { pg, P } = await setup();
-  await pg.exec(`INSERT INTO users VALUES ('quiet','b','2','courier',true,false,now() - interval '2 hour')`);
+  await pg.exec(`INSERT INTO users VALUES ('quiet','b','2','courier',true,false,now() - interval '4 hour')`);
   await P.setPresenceCheckEnabled(false);
   assert.equal(await P.getPresenceCheckEnabled(), false);
   assert.deepEqual(await P.runPresenceCheck(), { asked: [], switchedOff: [] });

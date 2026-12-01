@@ -27,7 +27,7 @@ export default function PresenceCheckCard() {
           {data.enabled ? "شغّال" : "مطفي"}
         </span>
         <div className="basis-full text-xs text-muted-foreground">
-          المندوب يلي زرّو شغّال وما معو طلب، وتطبيقو ما حكى معنا من {data.askAfterMinutes} دقيقة، بيوصلو إشعار «لسا شغّال؟».
+          المندوب يلي زرّو شغّال وما معو طلب، وتطبيقو ما حكى معنا من {data.askAfterMinutes % 60 === 0 ? `${data.askAfterMinutes / 60} ساعات` : `${data.askAfterMinutes} دقيقة`}، بيوصلو إشعار «لسا شغّال؟».
           إذا فتح التطبيق بيضل متصل، وإذا ما رد خلال {data.answerWithinMinutes} دقايق منطفّيلو الزر وبيوصلو إشعار إنو انطفى.
         </div>
       </CardContent>
