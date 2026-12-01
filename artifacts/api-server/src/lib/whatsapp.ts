@@ -2,6 +2,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 import QRCode from "qrcode";
 import fs from "node:fs";
@@ -53,6 +54,19 @@ interface WAAccountInternal extends WAAccountStatus {
 // "Connection Failure" rejections, so we back off instead.
 const RECONNECT_BASE_MS = 5000;
 const RECONNECT_MAX_MS = 5 * 60 * 1000;
+
+// The version Baileys publishes lags behind WhatsApp Web, and WhatsApp rejects an
+// old one with 405 "Connection Failure" (all numbers stuck on 2026-12-01). So ask
+// WhatsApp Web itself first, and fall back to Baileys' list only if that fails.
+async function pickWaVersion(): Promise<[number, number, number]> {
+  try {
+    const web = await fetchLatestWaWebVersion();
+    if (web.isLatest) return web.version;
+  } catch (err) {
+    logger.warn({ err }, "[whatsapp] WhatsApp Web version lookup failed");
+  }
+  return (await fetchLatestBaileysVersion()).version;
+}
 
 function reconnectDelay(attempts: number): number {
   return Math.min(RECONNECT_BASE_MS * 2 ** Math.max(0, attempts - 1), RECONNECT_MAX_MS);
@@ -117,7 +131,7 @@ class WhatsAppManager {
     this.accounts.set(id, account);
 
     try {
-      const { version } = await fetchLatestBaileysVersion();
+      const version = await pickWaVersion();
       const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
       const proxyAgent = makeProxyAgent();
