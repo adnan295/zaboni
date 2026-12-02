@@ -146,13 +146,14 @@ export default function RestaurantCard({ restaurant, onPress }: Props) {
           </Text>
         )}
 
-        {/* Same order as the small cards: time · delivery fee */}
+        {/* Same order as the small cards: time · delivery fee. The fee is priced
+            for the customer's address; without an address or location the list
+            has no real fee (0), so we show the time only, never «مجاني». */}
         <Text style={[styles.metaText, { color: colors.mutedForeground }]} numberOfLines={1}>
           {minutesRangeText(restaurant.deliveryTime)} {t("restaurant.minutesLong", "دقيقة")}
-          {"  ·  "}
-          {restaurant.deliveryFee === 0
-            ? t("restaurant.freeDelivery")
-            : `${t("restaurant.deliveryShort", "توصيل")} ${restaurant.deliveryFee} ${t("restaurant.currency")}`}
+          {restaurant.deliveryFee > 0
+            ? `  ·  ${t("restaurant.deliveryShort", "توصيل")} ${restaurant.deliveryFee} ${t("restaurant.currency")}`
+            : ""}
         </Text>
       </View>
     </TouchableOpacity>

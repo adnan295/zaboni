@@ -263,28 +263,6 @@ export default function SearchScreen() {
         <Text style={[styles.groupLabel, {color: colors.mutedForeground}]}>{t("search.filtersTitle")}</Text>
         <View style={styles.filterGrid}>
 
-          <TouchableOpacity
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: freeDeliveryOnly ? colors.primary : colors.card,
-                borderColor: freeDeliveryOnly ? colors.primary : colors.border,
-              },
-            ]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setFreeDeliveryOnly((v) => !v);
-            }}
-          >
-            <MaterialIcons
-              name="delivery-dining"
-              size={14}
-              color={freeDeliveryOnly ? "#fff" : colors.mutedForeground}
-            />
-            <Text style={[styles.filterChipText, { color: freeDeliveryOnly ? "#fff" : colors.foreground }]}>
-              {t("search.filters.freeDelivery")}
-            </Text>
-          </TouchableOpacity>
 
           <TouchableOpacity
             style={[

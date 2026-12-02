@@ -231,14 +231,6 @@ export default function SearchTabScreen() {
             <Text style={[styles.chipText, { color: openOnly ? "#fff" : colors.foreground }]}>{t("home.openOnly")}</Text>
           </TouchableOpacity>
 
-          {/* Free delivery */}
-          <TouchableOpacity
-            style={[styles.chip, { backgroundColor: freeDelivery ? colors.primary : colors.card, borderColor: freeDelivery ? colors.primary : colors.border, flexDirection: "row", gap: 4 }]}
-            onPress={() => { const next = !freeDelivery; setFreeDelivery(next); }}
-          >
-            <MaterialIcons name="delivery-dining" size={13} color={freeDelivery ? "#fff" : colors.foreground} />
-            <Text style={[styles.chipText, { color: freeDelivery ? "#fff" : colors.foreground }]}>{t("search.filters.freeDelivery")}</Text>
-          </TouchableOpacity>
 
           {/* Top rated */}
           <TouchableOpacity
