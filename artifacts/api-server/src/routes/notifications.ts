@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, usersTable, notificationLogsTable, userNotificationsTable } from "@workspace/db";
-import { eq, desc, or, ilike, inArray, sql, and } from "drizzle-orm";
+import { eq, ne, desc, or, ilike, inArray, sql, and } from "drizzle-orm";
 import { z } from "zod";
 import type { Request, Response } from "express";
 import { broadcastAppNotification } from "../orders/server";
@@ -316,10 +316,13 @@ router.post("/push-token", requireAuth, async (req, res) => {
     return;
   }
   const userId = req.auth!.userId;
-  await db
-    .update(usersTable)
-    .set({ pushToken: parsed.data.token })
-    .where(eq(usersTable.id, userId));
+  const token = parsed.data.token;
+  // A phone has one token. If someone signed in on it before (a courier on a
+  // customer's phone), that account must lose it, or its pushes land here.
+  await db.transaction(async (tx) => {
+    await tx.update(usersTable).set({ pushToken: null }).where(and(eq(usersTable.pushToken, token), ne(usersTable.id, userId)));
+    await tx.update(usersTable).set({ pushToken: token }).where(eq(usersTable.id, userId));
+  });
   res.json({ ok: true });
 });
 
@@ -343,7 +346,12 @@ router.put("/auth/device-tokens", requireAuth, async (req, res) => {
   if (parsed.data.fcmToken !== undefined) updates.fcmToken = parsed.data.fcmToken || null;
   if (parsed.data.apnToken !== undefined) updates.apnToken = parsed.data.apnToken || null;
 
-  await db.update(usersTable).set(updates).where(eq(usersTable.id, userId));
+  // Same as /push-token: the phone's tokens leave any other account first.
+  await db.transaction(async (tx) => {
+    if (updates.fcmToken) await tx.update(usersTable).set({ fcmToken: null }).where(and(eq(usersTable.fcmToken, updates.fcmToken), ne(usersTable.id, userId)));
+    if (updates.apnToken) await tx.update(usersTable).set({ apnToken: null }).where(and(eq(usersTable.apnToken, updates.apnToken), ne(usersTable.id, userId)));
+    await tx.update(usersTable).set(updates).where(eq(usersTable.id, userId));
+  });
   // Remember which phone this is: an iPhone registers an APNs token, Android an FCM one.
   if (parsed.data.apnToken) void recordDevicePlatform(userId, "ios");
   else if (parsed.data.fcmToken) void recordDevicePlatform(userId, "android");
