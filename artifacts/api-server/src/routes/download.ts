@@ -5,7 +5,6 @@ import { logger } from "../lib/logger";
 import { clientIp } from "../lib/clientIp";
 import { db, systemSettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { apkDownloadsByDay, countApkDownload, isFreshDownload } from "../lib/apkDownloads";
 
 const router: IRouter = Router();
 
@@ -234,7 +233,6 @@ router.get(APK_PATH, async (req, res) => {
     return;
   }
   logger.info({ version: info.version, ip: clientIp(req), range: req.headers.range ?? null }, "[apk] direct download");
-  if (isFreshDownload(req.headers.range)) countApkDownload();
   res.set({
     "Content-Type": "application/vnd.android.package-archive",
     "Content-Disposition": `attachment; filename="zaboni-${info.version}.apk"`,
@@ -262,13 +260,6 @@ router.post("/api/admin/apk/sync", requireAdmin, async (_req, res) => {
   } catch (err) {
     res.status(502).json({ error: err instanceof Error ? err.message : "sync failed" });
   }
-});
-
-/** Direct APK downloads per Damascus day, newest first (?days=30, up to 365). */
-router.get("/api/admin/apk/downloads", requireAdmin, async (req, res) => {
-  const days = Math.min(365, Math.max(1, Number(req.query["days"]) || 30));
-  const rows = await apkDownloadsByDay(days);
-  res.json({ total: rows.reduce((n, r) => n + r.downloads, 0), days: rows });
 });
 
 export default router;

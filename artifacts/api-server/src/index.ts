@@ -7,7 +7,6 @@ import { ensureDispatchSchema, startOrderDispatchJob, dispatchOrderNow } from ".
 import { startSearchWatchJob } from "./lib/searchWatch";
 import { ensureCrashSchema, startCrashRetentionJob } from "./lib/crashReports";
 import { ensureCourierPresenceSchema, startCourierPresenceJob } from "./lib/courierPresence";
-import { ensureApkDownloadsSchema } from "./lib/apkDownloads";
 import { startApkMirrorJob } from "./lib/apkMirror";
 import { startBackupWatchJob } from "./lib/backupStatus";
 import { ensurePerformanceIndexes } from "./lib/dbIndexes";
@@ -87,7 +86,6 @@ await ensureCrashSchema();
 await ensurePerformanceIndexes();
 await ensureCourierActivitySchema();
 await ensureCourierPresenceSchema();
-await ensureApkDownloadsSchema();
 await ensureDevicePlatformSchema();
 await ensureAppSeenSchema();
 await ensureLegacyNudgeSchema();
