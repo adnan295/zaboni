@@ -222,6 +222,12 @@ export async function directDownloadEnabled(): Promise<boolean> {
 
 router.get(["/download", "/download/"], async (_req, res) => {
   const enabled = await directDownloadEnabled();
+  // Direct download is stopped (users reported problems with it): old links
+  // land on the home page, which has the App Store and Google Play buttons.
+  if (!enabled) {
+    res.redirect(302, "/");
+    return;
+  }
   const info = enabled ? await getApkInfo() : null;
   res.set("Cache-Control", "no-cache").type("html").send(downloadPage(info, !enabled));
 });
@@ -229,7 +235,7 @@ router.get(["/download", "/download/"], async (_req, res) => {
 router.get(APK_PATH, async (req, res) => {
   const info = (await directDownloadEnabled()) ? await getApkInfo() : null;
   if (!info) {
-    res.redirect(302, "/download");
+    res.redirect(302, "/");
     return;
   }
   logger.info({ version: info.version, ip: clientIp(req), range: req.headers.range ?? null }, "[apk] direct download");
