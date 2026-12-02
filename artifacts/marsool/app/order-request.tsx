@@ -30,6 +30,7 @@ import { useAddresses } from "@/context/AddressContext";
 import { useCart, type CartItem } from "@/context/CartContext";
 import { customFetch } from "@workspace/api-client-react";
 import ItemNoteModal from "@/components/ItemNoteModal";
+import CartUpsell, { type UpsellItem } from "@/components/CartUpsell";
 
 type FlashDealInfo = {
   id: string;
@@ -93,6 +94,8 @@ export default function OrderRequestScreen() {
   const { restaurantNote, setRestaurantNote } = cart;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editNoteItem, setEditNoteItem] = useState<CartItem | null>(null);
+  // «بتحب تضيف معها؟» item that has choices: picked in the usual sheet.
+  const [upsellPick, setUpsellPick] = useState<{ item: UpsellItem; price: number; originalPrice?: number } | null>(null);
   const [promoCode, setPromoCode] = useState("");
   const [promoStatus, setPromoStatus] = useState<PromoStatus>("idle");
   const [promoResult, setPromoResult] = useState<PromoResult | null>(null);
@@ -551,6 +554,14 @@ export default function OrderRequestScreen() {
           </View>
         )}
 
+        {hasItems && restaurantId && restaurantName ? (
+          <CartUpsell
+            restaurantId={restaurantId}
+            restaurantName={restaurantName}
+            onNeedsOptions={(item, price, originalPrice) => setUpsellPick({ item, price, originalPrice })}
+          />
+        ) : null}
+
         {hasItems && (
           <View style={[styles.addressRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <MaterialIcons name="chat-bubble-outline" size={20} color={colors.primary} />
@@ -852,6 +863,31 @@ export default function OrderRequestScreen() {
           </View>
         )}
       </Modal>
+
+      <ItemNoteModal
+        visible={upsellPick != null}
+        item={upsellPick?.item ?? null}
+        isDeal={upsellPick?.originalPrice != null}
+        effectivePrice={upsellPick?.price}
+        optionGroups={upsellPick?.item.optionGroups}
+        onClose={() => setUpsellPick(null)}
+        onAdd={(note, qty, selectedOptions) => {
+          if (upsellPick && restaurantId && restaurantName) {
+            const { item, price, originalPrice } = upsellPick;
+            const extra = selectedOptions.reduce((sum, o) => sum + o.extraPrice, 0);
+            cart.addItem(restaurantId, restaurantName, {
+              menuItemId: item.id,
+              nameAr: item.nameAr,
+              price: price + extra,
+              originalPrice,
+              note: note || undefined,
+              selectedOptions: selectedOptions.length > 0 ? selectedOptions : undefined,
+            });
+            for (let i = 1; i < qty; i++) cart.incItem(item.id);
+          }
+          setUpsellPick(null);
+        }}
+      />
 
       <ItemNoteModal
         visible={editNoteItem != null}
