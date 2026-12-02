@@ -1,4 +1,5 @@
 import { literalSearchPattern, applyRestaurantSearchOptions, compareRestaurantDistance, isRestaurantSearchRequest } from "../lib/restaurantSearch";
+import { drinksLast } from "../lib/menuOrder";
 import { getDamascusNow, computeIsOpenFromHours, getHoursForRestaurants } from "../lib/restaurantHours";
 import { Router, type IRouter, type Request } from "express";
 import { db, restaurantsTable, menuItemsTable, restaurantHoursTable, promoBannersTable, restaurantCategoriesTable, restaurantCategorySortOrdersTable, homeSectionItemsTable, categoryRestaurantExclusionsTable, flashDealsTable, menuItemOptionGroupsTable, menuItemOptionsTable } from "@workspace/db";
@@ -316,9 +317,10 @@ router.get("/restaurants/:id/menu", async (req, res) => {
     .from(restaurantsTable)
     .where(eq(restaurantsTable.id, id))
     .limit(1);
-  const visibleItems = rest && rest.offersEnabled === false
+  // Drinks after the food (lib/menuOrder.ts): the app lists sections in this order.
+  const visibleItems = drinksLast(rest && rest.offersEnabled === false
     ? items.filter((i) => !i.isDeal)
-    : items;
+    : items);
 
   if (visibleItems.length === 0) {
     res.json([]);
