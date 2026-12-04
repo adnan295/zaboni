@@ -118,6 +118,8 @@ export type Order = {
   customerPhone?: string | null;
   orderType?: string | null;
   placeName?: string | null;
+  /** The customer's note on the order («ملاحظة للمطعم»). */
+  restaurantNote?: string | null;
   timing?: OrderTiming | null;
 };
 

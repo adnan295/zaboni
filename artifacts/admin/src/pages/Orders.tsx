@@ -346,6 +346,9 @@ function OrderRow({ order }: { order: Order }) {
               ? `🛍 ${order.placeName}`
               : order.orderText}
           </p>
+          {order.restaurantNote && (
+            <p className="text-xs text-amber-800 line-clamp-1" dir="rtl">📝 {order.restaurantNote}</p>
+          )}
         </td>
         <td className="px-4 py-3 text-sm">
           {order.customerName || (
@@ -395,6 +398,11 @@ function OrderRow({ order }: { order: Order }) {
                     من القبول للتسليم {mins(order.timing.deliveryMinutes)} · الكلي {mins(order.timing.totalMinutes)} (الموعود {mins(order.estimatedMinutes)})
                   </span>
                 )}
+              </div>
+            )}
+            {order.restaurantNote && (
+              <div className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" dir="rtl">
+                <b>ملاحظة الزبون:</b> {order.restaurantNote}
               </div>
             )}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm mb-4">

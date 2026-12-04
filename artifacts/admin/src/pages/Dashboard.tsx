@@ -495,6 +495,9 @@ export default function Dashboard() {
                     <p className="font-medium truncate" dir="rtl">
                       {order.orderText}
                     </p>
+                    {order.restaurantNote && (
+                      <p className="text-xs text-amber-800 truncate" dir="rtl">📝 {order.restaurantNote}</p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {order.customerName || order.userId.slice(0, 8)} ·{" "}
                       {order.restaurantName || "—"} ·{" "}
